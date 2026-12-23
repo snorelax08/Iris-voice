@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — showcase README (2026-12-24)
+
+- The README is rewritten in plain language: what Iris does, set-up, how to adapt it to another language, dialect or voice, limits, Spotify's rules and privacy. New screenshots in `docs/images/`. No code changes.
+
 ## Unreleased — new repository (2026-12-24)
 
 - Iris now lives in `Iris-voice` and is called just "Iris". Earlier history stays in `Iris-v7`.
