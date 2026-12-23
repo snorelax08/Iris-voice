@@ -20,7 +20,7 @@
 }
 
 :root {
-  --bg: #1a2126;
+  --bg: #000;
   --ink: #eef2f4;
   --accent: #dfe7ea;
   --soft: color-mix(in srgb, var(--ink) 78%, var(--bg));

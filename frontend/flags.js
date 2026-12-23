@@ -21,6 +21,7 @@
 
     // The page (stage.js / stage.css)
     eye3d: true,        // the 3D eye (eye.js); off, or without WebGL2, the 2D eye is used
+    welcome: true,      // the first-time welcome, and your own eye (own-eye.js) instead of one per song
     tint: true,         // page and iris take their colours from the album cover
     didYouMean: true,   // tappable "Did you mean" options
     firstRun: true,     // 1-2-3 setup steps on first visit

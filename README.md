@@ -45,7 +45,8 @@ A few things make it nicer to live with:
 - **It asks when it isn't sure.** "Play Stronger" could be three songs, so Iris shows them. Say "Iris, option two" or tap one.
 - **It turns the music down to hear you**, then brings it back up.
 - **It checks that things really happened.** After "pause", Iris looks at the player before it says the music is paused.
-- **It has a face.** The 3D eye opens wide to listen, blinks between songs and takes its colours from the album cover.
+- **It gets to know you.** On your first visit you pick a few artists, and songs for when you're happy, sad, chilled or full of energy. "Iris, play something sad" then starts from those.
+- **It has a face.** The 3D eye opens wide to listen, blinks between songs and takes its colours from the album cover. Its pattern, and its colours when nothing plays, come from your own picks.
 
 ![Iris asking "Which one?" with three songs called Stronger](docs/images/iris-which-one.jpg)
 
@@ -116,7 +117,7 @@ npm start
 
 1. Open **http://127.0.0.1:8888** (not `localhost`, or Spotify sign-in fails).
 2. Choose **Connect Spotify** and sign in.
-3. Allow the microphone.
+3. Answer the short welcome, or skip it. At the end, allow the microphone.
 4. Say **"Iris, play Believer"**.
 
 **Two tips.** Press `L` to talk without saying "Iris". If Iris struggles to hear you over music, open the **?** menu and download on-device speech recognition under "Hearing you over music".
@@ -241,7 +242,7 @@ These are ideas, not features:
 - **More than Spotify.** The listening and understanding parts don't depend on Spotify. They could control a local music library or another service that allows it.
 - **A place to learn.** The code is plain JavaScript, with no framework and no build step.
 
-Next on the list: choosing favourite artists for each mood, a smoother experience overall, and later a phone app.
+Next on the list: a smoother experience overall, and later a phone app.
 
 ## How it works
 
@@ -303,6 +304,7 @@ Plain JavaScript, HTML and CSS · Node.js and Express · the browser's Web Speec
 | `frontend/context.js` | "That artist", "option two" and answers to questions |
 | `frontend/app.js` | Connects voice, requests and playback |
 | `frontend/spotify.js`, `verify.js` | The Spotify player, and checking that it obeyed |
+| `frontend/welcome.js`, `own-eye.js`, `pigment.js` | The first-visit welcome, and the eye made from your picks |
 | `frontend/eye.js`, `palette.js`, `stage.js`, `iris.js` | The eye, the colours and the page |
 | `frontend/flags.js` | Switches for turning features on and off |
 | `backend/auth.js` | Spotify sign-in |
@@ -334,6 +336,7 @@ Checked in December 2026, against the policy that takes effect on 7 January 2027
 
 - **Your voice:** Chrome's normal speech recognition sends sound to Google. The on-device download keeps the main recognition on your computer, but the extra Hindi listener still works online unless you set `secondEar: false`.
 - **Your Spotify sign-in:** tokens are encrypted and stay on the server you run.
+- **Your picks:** the name, artists and songs you choose in the welcome are saved in your browser. A mood request sends the artists and songs, not the name, to the server you run, which uses them to search Spotify.
 - **Lyrics:** for requests by lyrics, song titles and artists are looked up on LRCLIB.
 - **Usage statistics:** Iris sends events such as "song played" or "command failed" to PostHog, without what you said or which song it was. They are off unless you set `POSTHOG_KEY` in `.env` to your own PostHog project key. If you run Iris for friends, their events go to your project, so tell them.
 
