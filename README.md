@@ -1,597 +1,417 @@
-# Iris — Voice-Controlled AI Music Assistant
+<div align="center">
 
-![Iris logo](frontend/icon.svg)
+<img src="frontend/icon.svg" width="96" alt="Iris logo">
 
-### Your music. Your voice. Your Iris.
+# Iris
 
-A browser-based, voice-first music assistant for discovering music and controlling Spotify through natural-language commands.
+### Your music. Your voice. Your language.
 
-**Wake-word interaction · English and Hinglish · Intent recognition · Song matching · Spotify Web Playback SDK**
+Say "Iris, play Believer" or "Iris, gaana roko", and your browser does the rest.
 
----
+**[What it does](#what-iris-does)** · **[Set it up](#set-it-up)** · **[Make it speak your language](#make-iris-speak-your-language)** · **[How it works](#how-it-works)** · **[Limits](#honest-limits)**
 
-## Overview
+![Iris playing Kesariya: a large eye in the colours of the album cover, with the song name beside it](docs/images/iris-playing.jpg)
 
-**Iris** is a browser-based music assistant designed to make music discovery and playback feel more natural. Instead of navigating menus or typing every search, users can speak requests such as:
+</div>
 
-> "Iris, play Believer by Imagine Dragons."
+<!-- DEMO VIDEO: edit this file on github.com, drag the video (.mp4 or .mov) onto the line below, and delete the placeholder text. -->
+> 🎬 **Demo video coming soon.**
 
-Iris listens for its wake word, recognises the spoken command, interprets the user's intent and—where the relevant execution path is supported—uses Spotify search and playback to fulfil the request.
+## What is Iris?
 
-The product began with a simple idea: **make existing speakers smarter through software, without requiring dedicated smart-speaker hardware.**
+Iris is a voice assistant for music that runs in your browser. It listens for its name, works out what you want, finds the song on Spotify and plays it. There is no smart speaker to buy: any computer with a microphone and speakers will do.
 
-Iris combines browser speech recognition, a shared English/Hinglish intent parser, server-side music resolution and Spotify playback. Its parser can classify a broader range of music requests than the currently verified end-to-end execution paths. This README distinguishes those layers rather than implying that every recognised intent is already a complete feature.
+It started with one annoyance. Voice assistants tend to expect one language, spoken one way. Many people don't talk like that. In India, a normal request sounds like *"Bhai, Kesariya chala do"*, half Hindi and half English. Iris was built for that mix, and it is open source so that you can rebuild it for the way **you** talk.
 
-## Product experience
+> [!IMPORTANT]
+> Iris is a personal learning project. It is not a Spotify product and is not endorsed by Spotify. Spotify's rules restrict voice-controlled apps, so please read [Spotify's rules](#spotifys-rules) before you use or share it.
 
-### Core capabilities
+## What Iris does
 
-| Capability | What it does |
+| You want to | Say something like |
 |---|---|
-| Wake word | Activates listening when the user says "Iris". |
-| Hands-free listening | Keeps voice interaction available and includes microphone recovery behaviour. |
-| Tap-to-talk | Starts a listening window through the interface or the `L` shortcut. |
-| English and Hinglish commands | Normalises common English and Hinglish phrasing. |
-| Song discovery | Parses song and artist requests, including imperfect or phonetic input. |
-| Candidate matching | Ranks Spotify search candidates and uses confidence decisions to avoid blindly choosing weak matches. |
-| Alternative selection | Supports presenting and selecting alternatives when a request is ambiguous. |
-| Spotify playback | Uses the Spotify Web Playback SDK to play music in the browser. |
-| Playback controls | Pause, resume, restart, next, previous, mute, volume, shuffle and repeat, each checked against the player's own state. |
-| Artists, albums, playlists | Plays them as a Spotify context, including your own private playlists. |
-| Mood, genre and activity | Builds a queue of up to 20 songs for requests such as "upbeat Punjabi songs for the gym". |
-| Context and questions | Understands "that artist", "this album" and "option two", and asks when a request is unclear. |
-| Lyric lines | Finds a song from a remembered line, checked against its real lyrics. |
-| Music ducking | Temporarily lowers playback volume while Iris listens and restores it when appropriate. |
-| Diagnostics | Exposes application, voice, authentication and playback diagnostics. |
-| Product analytics | Integrates PostHog event tracking for product behaviour. |
+| Play a song | "Iris, play Believer" · "Iris, Kesariya wala gaana bajao" |
+| Play an artist, album or playlist | "Iris, play some Coldplay" · "Iris, play my workout playlist" |
+| Get music for a moment | "Iris, play upbeat Punjabi songs for the gym" · "Iris, koi romantic gaana chalao" |
+| Leave something out | "Iris, kuch romantic chalao but Arijit ke alawa" |
+| Control the music | "Iris, pause" · "Iris, agla gaana" · "Iris, volume 40" · "Iris, shuffle on" |
+| Refer back to something | "Iris, play more songs by that artist" · "Iris, play that again" |
+| Find a song from its words | "Iris, play the song whose chorus says don't stop believin" * |
 
-### Intent recognition: parser versus execution
+\* Works best when the words are close to the title. Other lines need the [optional AI step](#optional-settings).
 
-`shared/intent.js` turns speech into a structured intent. Recognising a request is not the same as carrying it out correctly, so the two are tracked separately.
+A few things make it nicer to live with:
 
-| Area | Checked on a real Premium account |
-|---|---|
-| Songs, artists, albums, playlists, references ("that again") | Yes (2026-12-20) |
-| Pause, resume, next, previous, volume, shuffle, repeat | Yes (2026-12-20) |
-| Follow-up answers and clarifying questions | Yes (2026-12-20) |
-| Mood, genre, language and activity discovery | Some requests tried; the 12-request rating sheet is not filled in |
-| Lyric lines (LRCLIB, with optional Gemini) | Some lines tried; not the full table |
+- **It asks when it isn't sure.** "Play Stronger" could be three songs, so Iris shows them. Say "Iris, option two" or tap one.
+- **It turns the music down to hear you**, then brings it back up.
+- **It checks that things really happened.** After "pause", Iris looks at the player before it says the music is paused.
+- **It has a face.** The 3D eye opens wide to listen, blinks between songs and takes its colours from the album cover.
 
-Parser accuracy on the evaluation set is in `evaluation/README.md`. Those numbers measure parsing only.
+![Iris asking "Which one?" with three songs called Stronger](docs/images/iris-which-one.jpg)
 
-## Example voice commands
+<sub>Both pictures show the real interface running on a test player with stand-in album covers.</sub>
 
-Examples of the language Iris understands. See the table above for what has been checked with real playback.
+## Set it up
 
-### Song requests
+You need:
 
-```text
-"Iris, play Believer"
-"Play Stronger by Kanye West"
-"Play Tum Hi Ho"
-"Kesariya wala gaana bajao"
-"Play Lonely by Akon"
-```
+- **Spotify Premium.** Spotify requires it for playing music in a browser.
+- **[Node.js](https://nodejs.org/)** 20 or 22 and newer.
+- **Chrome or Edge** on a computer. Chrome 139 or newer is best. Other browsers have little or no speech recognition.
+- A microphone.
 
-### Playback and volume controls
-
-| Command | Intended action |
-|---|---|
-| "Pause the music" | Pause playback |
-| "Resume" | Resume playback |
-| "Next song" | Skip to the next track |
-| "Previous song" | Return to the previous track |
-| "Volume up" | Increase volume |
-| "Volume down" | Decrease volume |
-| "Set volume to 40" | Set volume to 40% |
-| "Mute" | Mute playback |
-| "Option two" | Select the second suggested result |
-
-### Discovery requests
-
-```text
-"Play something romantic"
-"Play some hip-hop"
-"Play Hindi romantic songs"
-"Play something for the gym"
-"Play 2000s Bollywood songs"
-"Play some chill R&B"
-"Play something slower"
-```
-
-### Artist, album and playlist requests
-
-```text
-"Play songs by Arijit Singh"
-"Play the latest album by The Weeknd"
-"Play a playlist for studying"
-```
-
-### Lyrics and Hinglish examples
-
-```text
-"Play that song that goes I got the power"
-"Woh konsa gaana tha tum paas aaye"
-"Koi romantic gaana chalao"
-"Thoda chill music lagao"
-"Agla gaana play karo"
-"Awaaz badhao"
-```
-
-### Conversational refinement examples
-
-Iris remembers the current song, artist, album, options on screen and last discovery request.
-
-```text
-"Play something romantic"
-"Something more upbeat"
-"Play another one"
-"Something in Hindi"
-```
-
-## How Iris works
-
-```mermaid
-flowchart TD
-    A["User speaks"] --> B["Wake-word / listening flow"]
-    B --> C["Browser speech recognition"]
-    C --> D["Shared intent parser"]
-    D --> E{"Command category"}
-    E -->|Track request| F["Music query resolution"]
-    E -->|Playback control| G["Playback command handler"]
-    E -->|Artist / album / playlist| H["Collection lookup"]
-    E -->|Mood / genre / activity| Q["Discovery queue"]
-    E -->|Unclear request| R["Clarifying question"]
-    F --> I["Spotify search"]
-    I --> J["Candidate ranking and confidence decision"]
-    J --> K{"Resolution"}
-    K -->|Confident match| L["Spotify playback"]
-    K -->|Ambiguous| M["Offer alternatives"]
-    K -->|No match| N["Not found"]
-    G --> L
-    H --> L
-    Q --> L
-    D --> P["Product analytics"]
-    J --> P
-    L --> P
-```
-
-### Intent parser design
-
-`shared/intent.js` is shared by browser and Node.js code. It normalises a spoken command and returns a structured result that can include:
-
-- A backward-compatible command `type`
-- A structured `intent` category
-- A confidence value
-- Extracted entities
-- Extracted music preferences
-- References to conversational context, where applicable
-- Intent-specific fields such as a search query, volume value or option index
-
-The parser includes English/Hinglish normalisation, command and control recognition, preference lexicons, and rules for distinguishing explicit playback commands from other phrases. Existing consumers may continue to use the legacy `type` field while newer code can inspect the structured `intent`.
-
-### Song-resolution pipeline
-
-For track requests, the music-resolution layer uses query parsing, Spotify search, candidate scoring and confidence decisions. The goal is to avoid playing the first result without considering whether it matches the requested title and artist.
-
-For a remembered lyric line, the top search results are checked against their lyrics on LRCLIB, and only a song whose lyrics contain the words is played. An optional LLM (Gemini or Anthropic) can suggest candidates for lines that are not in the title; its suggestions must pass the same check. Everything else works without it.
-
-## Technology stack
-
-| Layer | Technologies |
-|---|---|
-| Frontend | HTML, CSS, JavaScript |
-| Speech recognition | Browser Web Speech API |
-| Backend | Node.js, Express |
-| Music catalogue | Spotify Web API |
-| Audio playback | Spotify Web Playback SDK |
-| Authentication | Spotify OAuth 2.0 |
-| Intent recognition | Shared JavaScript parser (`shared/intent.js`) |
-| Song resolution | Query parsing, candidate ranking and confidence scoring |
-| Lyrics check | LRCLIB (free, no key) |
-| Optional AI fallback | Gemini or Anthropic API |
-| Product analytics | PostHog |
-| Deployment | Render |
-| Testing | Node.js test suites; optional Playwright smoke tests |
-
-## Project structure
-
-```text
-Iris-voice/
-├── frontend/
-│   ├── index.html
-│   ├── app.js
-│   ├── voice.js
-│   ├── spotify.js
-│   ├── analytics.js
-│   ├── flags.js
-│   ├── voicelevel.js
-│   ├── duck.js
-│   ├── polish.js
-│   ├── palette.js
-│   ├── eye.js
-│   ├── stage.js
-│   ├── stage.css
-│   ├── iris.js
-│   ├── fonts/
-│   ├── manifest.json
-│   └── icon.svg
-├── backend/
-│   ├── server.js
-│   ├── auth.js
-│   ├── routes/
-│   │   └── resolve.js
-│   └── music/
-│       ├── llm.js
-│       ├── query.js
-│       ├── rank.js
-│       ├── resolver.js
-│       ├── spotifySearch.js
-│       └── text.js
-├── shared/
-│   └── intent.js
-├── test/
-│   ├── matching.test.js
-│   ├── contract.test.js
-│   ├── voice.test.js
-│   ├── voicelevel.test.js
-│   ├── duck.test.js
-│   └── smoke/
-├── docs/
-│   └── MANUAL_CHECKS.md
-├── .env.example
-├── .gitignore
-├── package.json
-├── CHANGELOG.md
-├── DESIGN.md
-├── TASKS.md
-├── CLAUDE.md
-└── README.md
-```
-
-### Important modules
-
-| Module | Responsibility |
-|---|---|
-| `frontend/app.js` | Connects voice commands, application state and playback actions. |
-| `frontend/voice.js` | Wake-word detection, speech recognition, tap-to-talk and microphone recovery. |
-| `frontend/spotify.js` | Initialises the Spotify player and controls playback. |
-| `frontend/analytics.js` | Initialises PostHog and captures configured product events. |
-| `frontend/stage.js` | Drives the primary Iris interface and interaction states. |
-| `frontend/voicelevel.js` | Notices a voice over the music, so it can be lowered early. |
-| `frontend/duck.js` | Handles volume reduction and restoration while listening. |
-| `frontend/flags.js` | Controls optional frontend features. |
-| `frontend/context.js` | Resolves references and answers to Iris's questions. |
-| `frontend/verify.js` | Confirms from player state that an action happened. |
-| `frontend/eye.js` | Draws the 3D eye (WebGL2). |
-| `frontend/palette.js` | Takes the page and eye colours from the album cover. |
-| `frontend/iris.js` | Captions, and the 2D eye used when the 3D one can't run. |
-| `backend/server.js` | Express server, static frontend hosting and API routes. |
-| `backend/auth.js` | Spotify OAuth, token handling and authentication diagnostics. |
-| `backend/music/query.js` | Parses and normalises music search queries. |
-| `backend/music/rank.js` | Scores and ranks candidate tracks. |
-| `backend/music/resolver.js` | Coordinates search, ranking and confidence decisions. |
-| `backend/music/collections.js` | Artist, album and playlist lookup. |
-| `backend/music/discovery.js` | Builds discovery queues, using `discovery-seeds.json`. |
-| `backend/music/lyrics.js` | Extracts lyric lines and checks them against LRCLIB. |
-| `backend/music/llm.js` | Optional AI-assisted candidate generation. |
-| `shared/intent.js` | Shared English/Hinglish command interpretation and structured intent output. |
-
-## Getting started
-
-### Requirements
-
-- Node.js (use a currently supported LTS release).
-- npm.
-- A Spotify account with Premium for Spotify Web Playback SDK streaming.
-- A Spotify Developer application.
-- Google Chrome or Microsoft Edge.
-- A working microphone and network connection.
-
-### 1. Clone the repository
+### 1. Get the code
 
 ```bash
 git clone https://github.com/snorelax08/Iris-voice.git
 cd Iris-voice
-```
-
-### 2. Install dependencies
-
-```bash
 npm install
 ```
 
-### 3. Create a Spotify Developer application
+### 2. Create your own Spotify app
 
-1. Open the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
-2. Create an application.
-3. Copy its Client ID and Client Secret.
-4. Add the local redirect URI used by your environment configuration.
+Everyone who runs Iris uses their own free Spotify developer app.
 
-For the default local setup documented in the project:
+1. Open the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and create an app.
+2. If it asks which APIs you will use, choose **Web API** and **Web Playback SDK**.
+3. Add this Redirect URI, exactly as written:
 
-```text
-http://127.0.0.1:8888/auth/callback
-```
+   ```text
+   http://127.0.0.1:8888/auth/callback
+   ```
 
-The redirect URI in the Spotify Developer Dashboard must exactly match `SPOTIFY_REDIRECT_URI`.
+4. Keep the page open. You need the **Client ID** and **Client Secret** next.
 
-### 4. Configure environment variables
+### 3. Fill in your settings
 
-Create a local `.env` file from `.env.example`.
-
-macOS/Linux:
+Copy the example file:
 
 ```bash
-cp .env.example .env
+cp .env.example .env          # macOS, Linux
+Copy-Item .env.example .env   # Windows PowerShell
 ```
 
-Windows PowerShell:
+Now run this **twice**. Each run prints a different random value:
 
-```powershell
-Copy-Item .env.example .env
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-Set the Spotify credentials and other required values according to `.env.example`. The local callback and port commonly use:
+Open `.env` and fill in four lines:
 
-```env
-SPOTIFY_CLIENT_ID=your_spotify_client_id
-SPOTIFY_CLIENT_SECRET=your_spotify_client_secret
-SPOTIFY_REDIRECT_URI=http://127.0.0.1:8888/auth/callback
-PORT=8888
-```
+| Setting | What to put there |
+|---|---|
+| `SPOTIFY_CLIENT_ID` | From your Spotify app |
+| `SPOTIFY_CLIENT_SECRET` | From your Spotify app |
+| `SESSION_SECRET` | The first random value. It protects your sign-in cookie. |
+| `TOKEN_ENCRYPTION_KEY` | The second random value. It encrypts your Spotify tokens. It must be 64 characters from 0-9 and a-f, or Iris won't start. |
 
-The current authentication implementation may also require a valid `TOKEN_ENCRYPTION_KEY`. Check `.env.example` and `backend/auth.js` for the exact format and required settings. Do not reuse or replace a production encryption key for local testing.
+`.env` stays on your computer. Never commit it or share it.
 
-Optional LLM fallback (off by default; with the default `IRIS_LLM_FOR=lyrics` it is only asked about lyric lines):
-
-```env
-IRIS_LLM_PROVIDER=gemini          # none (default) | gemini | anthropic
-GEMINI_API_KEY=your_key           # free key from Google AI Studio; never commit it
-IRIS_LLM_MODEL=gemini-3.5-flash-lite
-IRIS_LLM_TIMEOUT_MS=2500
-IRIS_LLM_DAILY_MAX=200            # calls per day, keeps it inside the free tier
-IRIS_LLM_FALLBACK_MODEL=          # optional second model when the main one is busy (adds wait)
-IRIS_LLM_FOR=lyrics               # lyrics (default): only "the song that goes ..."; all: also missed commands
-IRIS_LLM_LYRIC_TIMEOUT_MS=9000    # a lyric search may wait longer than a command
-```
-
-Only the spoken request text is sent. On Gemini's free tier Google may use that text to improve its products. A Google AI Pro / Gemini app subscription does not include API access. Measure it before switching it on: `npm run eval:llm` (needs the key; see `docs/MANUAL_CHECKS.md`). An `ANTHROPIC_API_KEY` on its own still selects the Anthropic provider, as before.
-
-Optional lyrics check (Phase 6, free, no key; on by default):
-
-```env
-IRIS_LYRICS=off            # skip the LRCLIB lyrics check
-IRIS_LYRICS_TIMEOUT_MS=3500
-```
-
-Optional Spotify search configuration:
-
-```env
-AKON_SEARCH_LIMIT=10
-```
-
-**Never commit `.env` files, Spotify secrets, encryption keys or private API credentials.**
-
-### 5. Start Iris
+### 4. Start Iris
 
 ```bash
 npm start
 ```
 
-The documented default local port is `8888`. Open:
+1. Open **http://127.0.0.1:8888** (not `localhost`, or Spotify sign-in fails).
+2. Choose **Connect Spotify** and sign in.
+3. Allow the microphone.
+4. Say **"Iris, play Believer"**.
 
-```text
-http://127.0.0.1:8888
-```
+**Two tips.** Press `L` to talk without saying "Iris". If Iris struggles to hear you over music, open the **?** menu and download on-device speech recognition under "Hearing you over music".
 
-If your `.env` or server configuration uses a different port, use the URL printed or configured by your local application.
+<details>
+<summary><b>Something isn't working?</b></summary>
 
-### 6. Connect Spotify and start listening
-
-1. Select **Connect Spotify**.
-2. Sign in and approve the requested permissions. If you signed in before playlist support was added, sign out and in once.
-3. Wait for the Spotify Web Playback SDK player to initialise.
-4. Allow microphone access in the browser.
-5. Say "Iris, play Believer" or use tap-to-talk.
-
-## Product analytics — PostHog
-
-Iris integrates with [PostHog](https://posthog.com/) to understand product usage and identify friction in the voice and playback experience.
-
-The existing README describes a client-side PostHog SDK configuration with automatic page-view tracking, autocapture, page-leave capture and session recording disabled. Verify the current `frontend/analytics.js` configuration before changing analytics behaviour.
-
-Events documented by the project include:
-
-- `app_opened`
-- `spotify_auth_succeeded`
-- `spotify_auth_failed`
-- `player_ready`
-- `voice_session_started`
-- `voice_session_ended`
-- `voice_command_received`
-- `intent_parsed`
-- `song_search_completed`
-- `song_option_selected`
-- `playback_attempted`
-- `playback_started`
-- `playback_failed`
-- `command_action_completed`
-
-The PostHog project key used in browser code is a client-side ingestion key, not a private administrative API key. Never expose private PostHog credentials in frontend code.
-
-Review the current analytics implementation and user-consent experience before using analytics with external users.
-
-## Testing
-
-The automated tests need no Spotify account, API key or network.
-
-Run the complete suite:
-
-```bash
-npm test
-```
-
-The test script currently runs:
-
-1. `node test/matching.test.js` — song matching and resolution behaviour.
-2. `node test/contract.test.js` — frontend DOM, scripts, APIs and route contracts.
-3. `node test/voice.test.js` — wake-word detection and microphone lifecycle behaviour.
-4. `node test/duck.test.js` — volume ducking and restoration behaviour.
-5. `node test/collections.test.js` — artist / album / playlist lookup (`POST /api/collection`) against a mock catalog.
-6. `node test/verify.test.js` — Phase 3 "done only when the player state matches" rules against a fake state stream.
-7. `node test/context.test.js` — Phase 4 references ("that", "uska", "the one you suggested") and replies to Iris's questions, against fixed session states.
-8. `node test/discovery.test.js` — Phase 5 discovery: every dataset discovery row's plan honours its slots and exclusions; the queue stays varied on a mock catalog.
-9. `node test/lyrics.test.js` — lyric lines are extracted and checked (mocked LRCLIB and Spotify).
-10. `node test/llm.test.js` — the optional LLM step (mocked provider).
-
-Run an individual suite with:
-
-```bash
-node test/matching.test.js
-node test/contract.test.js
-node test/voice.test.js
-node test/voicelevel.test.js
-node test/duck.test.js
-node test/collections.test.js
-node test/verify.test.js
-node test/context.test.js
-node test/discovery.test.js
-node test/lyrics.test.js
-node test/llm.test.js
-```
-
-They use stand-ins for Spotify, LRCLIB and the LLM, so also run the checks in `docs/MANUAL_CHECKS.md` with a real account.
-
-### Manual testing
-
-- Connect Spotify and verify the player reaches its ready state.
-- Allow microphone access.
-- Test wake-word detection and tap-to-talk.
-- Play a known English-language track.
-- Play a Hindi or Hinglish track.
-- Test imperfect song titles and artist names.
-- Test ambiguous search results and alternative selection.
-- Test pause, resume, next and previous.
-- Test volume controls and mute.
-- Test microphone recovery after interruptions.
-- Verify analytics events in PostHog, subject to the project's consent configuration.
-- Test discovery and conversational requests individually; record parser recognition separately from successful playback.
-
-### Optional browser smoke tests
-
-```bash
-npm run smoke
-```
-
-The smoke test uses Playwright when available. Check `package.json` and the smoke-test documentation for its setup requirements.
-
-### Dataset evaluation
-
-```bash
-npm run eval
-```
-
-Scores the intent parser against `evaluation/iris_queries.csv` (parser capability only, no Spotify calls). See `evaluation/README.md` for the dataset, the dev/test split and the `--check` regression gate.
-
-## Deployment — Render
-
-Iris uses an Express backend that also serves the frontend. The project has been deployed as a Render Web Service.
-
-Typical Render settings:
-
-| Setting | Value |
+| What you see | What to do |
 |---|---|
-| Runtime | Node |
-| Build command | `npm install` |
-| Start command | `npm start` |
-| Branch | `main` |
+| `INVALID_CLIENT` or a redirect error | The Redirect URI in the Spotify Dashboard and in `.env` must match exactly. |
+| `TOKEN_ENCRYPTION_KEY must be exactly 64 hexadecimal characters` | Generate a value with the command in step 3. |
+| "Connect Spotify" shows again after a restart | Normal on your own computer: sign-ins are kept in memory. |
+| Iris doesn't react to your voice | Check the browser's microphone permission, then open **?** and choose **Show Debug Info** to see what it heard. |
+| A friend can't sign in | Add them under User Management in your Spotify app. |
 
-Configure the Spotify credentials and all other required environment variables in the Render service's environment settings. Do not commit production secrets.
+</details>
 
-The production Spotify callback must match the URL configured in both Render and the Spotify Developer Dashboard:
+## Make Iris speak your language
 
-```text
-https://YOUR-SERVICE.onrender.com/auth/callback
+Iris knows English and Hinglish (Hindi written in Latin letters) today. You can teach it Spanish, Tamil, Swahili, or the way your family talks.
+
+### First, what "teaching" means here
+
+**Iris has no AI model of its own, so there is nothing to train in the machine-learning sense.** It has two parts, and you adapt each one differently:
+
+| Part | What it is today | How you adapt it |
+|---|---|---|
+| **Ears:** sound to text | Your browser's speech recognition, made by Google in Chrome | Choose your language and accent, then test with recordings of your voice |
+| **Understanding:** text to action | Readable rules and word lists in this repository | Add your own words and example sentences |
+
+This has an upside. You don't need thousands of recordings or a graphics card, and you can see exactly why Iris understood something. Adding a phrase takes minutes.
+
+The examples below use Spanish. These exact changes were tried on a copy of Iris: the commands were understood and all existing tests still passed. That checked the *understanding* part only, not Spanish speech or playback.
+
+### Step 1. Choose your language and accent
+
+In `frontend/index.html`, add this line above the first `<script>`:
+
+```html
+<script>window.AKON_SPEECH_LANG = 'es-ES';</script>
 ```
 
-After deployment, verify application loading, Spotify OAuth, player initialisation, microphone permissions, song resolution, playback controls and analytics delivery. A successful GitHub merge does not by itself prove that a deployment completed successfully.
+Use the code for your region, such as `es-MX`, `en-GB` or `en-NG`. The right region is the easiest win for an accent. What is available depends on your browser.
 
-## Security and production considerations
+Then set `secondEar: false` in `frontend/flags.js`. It controls an extra Hindi listener that helps with Hindi song names.
 
-Iris handles Spotify credentials and user-authorised playback. Authentication and token handling must be reviewed against the current implementation before the service is exposed to additional users.
+### Step 2. Add your words
 
-Important areas to verify include:
+Everything Iris understands is in `shared/intent.js`:
 
-- OAuth state generation and validation.
-- Session isolation between browsers and users.
-- Secure session-cookie settings.
-- Token encryption and encryption-key management.
-- Access-token expiry and refresh behaviour.
-- Persistent session storage and database configuration.
-- Logout and token revocation behaviour.
-- Rate limiting and safe error handling.
-- Avoiding secrets and sensitive tokens in logs.
-- Analytics consent and data-retention practices.
+| To teach | Edit | Example |
+|---|---|---|
+| Pause, next, and so on | `PAUSE`, `NEXT`, `PREVIOUS`, `RESUME` | Add `pausa` or `siguiente` |
+| "Play ..." | `PLAY_PREFIX`, or `PLAY_SUFFIX` if your verb comes last | Add `pon` |
+| Moods, genres, activities | `LEXICON` | Add `romantica` to `romantic` |
+| Your words for "music" or "song" | `MARKERS` | Add `musica` |
+| Different spellings of one word | `SPELLING` | `gane` means `gaane` |
 
-Do not assume that a local test or passing unit tests establish production security or multi-user readiness. Keep production credentials in the hosting provider's secret environment configuration, never in source control.
+Write words in lower case without accents. Iris removes accents before it compares.
 
-## Current limitations
+With those words added:
 
-- Spotify Web Playback SDK streaming requires Spotify Premium.
-- Playback takes place through the browser's Spotify Web Playback SDK device.
-- Browser speech recognition support varies by browser and operating system.
-- Microphone permission is required for voice interaction.
-- The browser/device must remain active for continuous voice interaction.
-- Compound sentences ("skip this one and keep the playlist going") are not reliably understood.
-- Discovery uses playlists, a hand-made artist list and keyword search, because Spotify's recommendation endpoints are not available to this app.
-- A lyric line that is not in the song title needs the optional LLM.
-- Live Spotify behaviour and authentication should be tested separately from automated unit tests.
+```text
+"Pausa"                 → pause
+"Siguiente canción"     → next song
+"Pon Despacito"         → play "despacito"
+"Pon música romántica"  → play romantic music
+```
 
-## Roadmap
+For better picks by mood, add artists you love to `backend/music/discovery-seeds.json`. It takes one line per artist:
 
-Potential areas for future development include:
+```json
+["Shakira", "spanish english pop party happy upbeat 2000s"]
+```
 
-- More robust multi-user authentication and session management.
-- Better multilingual and Indian-accent speech handling.
-- More reliable wake-word activation across devices.
-- Shuffle and logout buttons, and seeking from the progress bar.
-- Better discovery quality and user preferences.
-- Understanding compound commands.
-- Stronger product analytics, retention measurement and user consent controls.
-- Exploring a companion agent skill for AI coding agents and agent marketplaces.
+### Step 3. Build your own dataset
 
-An agent-skill distribution is an exploratory possibility, not a current Iris integration. The primary product remains the browser-based voice music assistant.
+`evaluation/iris_queries.csv` holds 222 example requests, each with the answer Iris should give. Add rows for how people around you really ask for music: slang, short forms, mixed languages. Then see how well Iris does:
+
+```bash
+npm run eval              # the score, by language and type of request
+npm run eval -- --check   # did anything that used to work break?
+```
+
+Mark some of your rows `test` in the `eval_split` column and don't tune your rules to them. They show how Iris does with sentences it hasn't seen. The columns are explained in [evaluation/README.md](evaluation/README.md).
+
+### Step 4. Test it with real voices
+
+Written examples can't tell you how Iris copes with an accent, a child or a noisy kitchen. Recordings can. This opens a page that shows lines to read out and saves each one:
+
+```bash
+node evaluation/wake/run.js ../my-voice record
+```
+
+Change the `LINES` in `evaluation/wake/record.html` to phrases in your language first. Then open http://127.0.0.1:8899/record.html, record, and play the clips back through Iris's real listening code:
+
+```bash
+node evaluation/wake/run.js ../my-voice "lang=es-ES&ear=0&music=none"
+```
+
+You get a score for how often Iris woke up, how often it got the command right and how often it woke by mistake. Change something, run it again and compare. On macOS or Linux, add the path to Chrome at the end of that second command.
+
+Recordings are personal data. Ask before you record someone, and keep the files out of git. That is why the folder above sits outside the project.
+
+### If your language doesn't use Latin letters
+
+This takes some programming. The rules keep Latin letters and Devanagari and drop everything else, so Tamil, Arabic or Korean text arrives empty. Iris needs a small converter to Latin letters. `frontend/hindi.js` does this for Hindi in 69 lines and is a good model to copy.
+
+### If you want to train a real model
+
+You can. Replace the browser's speech recognition in `frontend/voice.js` with a model you trained on your own recordings, and leave the rest as it is. This isn't built, but the parts are separate enough to allow it. Use speech you have permission to use, and never Spotify's music or data: its rules forbid training on them.
+
+**Made Iris work in your language?** Please [open a pull request](#contributing). Word lists and example sentences are the most useful contribution there is.
+
+## Where this could go
+
+These are ideas, not features:
+
+- **Languages that big assistants skip.** A community could add its own language with a word list and a few hundred sentences.
+- **Hands-free music for more people**, such as someone cooking, or someone who finds a mouse or small buttons difficult.
+- **New life for old speakers.** Plug them into any computer that runs Iris.
+- **More than Spotify.** The listening and understanding parts don't depend on Spotify. They could control a local music library or another service that allows it.
+- **A place to learn.** The code is plain JavaScript, with no framework and no build step.
+
+Next on the list: choosing favourite artists for each mood, a smoother experience overall, and later a phone app.
+
+## How it works
+
+```mermaid
+flowchart TD
+    A["🎙️ You speak"] --> B["Hears 'Iris'"]
+    B --> C["Speech to text<br/>(browser)"]
+    C --> D["Works out what<br/>you mean (rules)"]
+    D -->|a control| G["Spotify player"]
+    D -->|music| E["Searches Spotify<br/>and scores results"]
+    D -->|unclear| H["Asks you"]
+    E -->|confident| G
+    E -->|not sure| H
+    H --> D
+    G --> I["Checks it<br/>really happened"]
+```
+
+Iris doesn't just play the first search result. It compares title, artist and even the *sound* of the words, so "Kesaria" still finds "Kesariya".
+
+### Understanding is not the same as playing
+
+A correct reading of a sentence is only half the job, so the two are measured separately.
+
+**Understanding**, measured with `npm run eval`. This is text only, with no microphone and no Spotify:
+
+| Example requests | Exact meaning right |
+|---|---|
+| Held-out sentences, mostly not used for tuning | **58 of 67 (87%)** |
+| All sentences, including those the rules were written for | 211 of 222 (95%) |
+
+The first number is the fairer one. One of its 58 was a sentence Iris was deliberately improved for.
+
+**Really playing it**, tried by hand with a real voice and a real Premium account:
+
+| What | State |
+|---|---|
+| Songs, artists, albums, playlists, "that again" | Checked |
+| Pause, next, volume, shuffle, repeat | Checked |
+| Follow-up questions | Checked |
+| Waking up and taking commands over music | Checked with one person's voice, in one room |
+| Mood, genre and activity requests | Partly checked |
+| Finding a song from its words | Partly checked |
+
+Iris has been tuned to one voice so far. Yours may do better or worse, which is what Step 4 above is for. The full list of checks is in [docs/MANUAL_CHECKS.md](docs/MANUAL_CHECKS.md).
+
+### Built with
+
+Plain JavaScript, HTML and CSS · Node.js and Express · the browser's Web Speech API · Spotify Web API and Web Playback SDK · WebGL2 for the eye · [LRCLIB](https://lrclib.net/) for lyrics · Gemini or Anthropic (optional) · PostHog for usage statistics
+
+<details>
+<summary><b>Find your way around the code</b></summary>
+
+| Where | What it does |
+|---|---|
+| `shared/intent.js` | Turns a sentence into a request. Start here. |
+| `frontend/voice.js` | The microphone, the wake word and speech recognition |
+| `frontend/voicelevel.js`, `duck.js` | Notice a voice and turn the music down |
+| `frontend/hindi.js` | Hindi script to Latin letters |
+| `frontend/context.js` | "That artist", "option two" and answers to questions |
+| `frontend/app.js` | Connects voice, requests and playback |
+| `frontend/spotify.js`, `verify.js` | The Spotify player, and checking that it obeyed |
+| `frontend/eye.js`, `palette.js`, `stage.js`, `iris.js` | The eye, the colours and the page |
+| `frontend/flags.js` | Switches for turning features on and off |
+| `backend/auth.js` | Spotify sign-in |
+| `backend/music/` | Song search, scoring, playlists, moods and lyrics |
+| `evaluation/` | Example requests and voice tests |
+| `test/` | Automated tests |
+
+</details>
+
+## Honest limits
+
+- Iris needs Spotify Premium and plays only in its own browser tab. It doesn't control your phone or other speakers.
+- Chrome or Edge on a computer works best. Phones can't listen continuously in the browser.
+- The tab must stay open. While it is hidden behind another tab, Iris doesn't turn the music down to hear you.
+- Two requests in one sentence ("skip this and keep the playlist going") often fail.
+- Mood requests start from playlists and a hand-made artist list, because Spotify closed its recommendation tools to apps like this one.
+- Iris answers on screen. It doesn't speak, and its screens are in English only.
+
+### Spotify's rules
+
+Checked in December 2026, against the policy that takes effect on 7 January 2027. Please read the current versions yourself.
+
+- The [Spotify Developer Policy](https://developer.spotify.com/policy) (section III.3) **does not allow apps that let people control Spotify with their voice**, or that act as assistants. There is no stated exception for personal projects. Iris is shared as code to learn from, not as a service. If you connect it to Spotify, that is your decision and your developer account. Don't offer it to the public without Spotify's permission.
+- A new Spotify app is for [its owner and up to five people the owner adds](https://developer.spotify.com/documentation/web-api/concepts/access-tiers). The owner needs Premium.
+- Apps that stream Spotify's music can't be sold or carry advertising.
+- Spotify's music and data must not be used to train AI models.
+
+### Your privacy
+
+- **Your voice:** Chrome's normal speech recognition sends sound to Google. The on-device download keeps the main recognition on your computer, but the extra Hindi listener still works online unless you set `secondEar: false`.
+- **Your Spotify sign-in:** tokens are encrypted and stay on the server you run.
+- **Lyrics:** for requests by lyrics, song titles and artists are looked up on LRCLIB.
+- **Usage statistics:** Iris sends events such as "song played" or "command failed" to PostHog, without what you said or which song it was. **In a copy of this project they go to the original author's account.** To stop that, set `POSTHOG_KEY = ""` in `frontend/analytics.js`, or use your own key.
+
+## Optional settings
+
+Add these to `.env` if you want them.
+
+| Setting | What it does |
+|---|---|
+| `IRIS_LLM_PROVIDER=gemini` and `GEMINI_API_KEY=...` | Lets Gemini suggest songs when you remember a line that isn't in the title. Each suggestion is still checked against real lyrics. Off by default. Only the words of your request are sent, and on the free tier Google may use them to improve its products. |
+| `IRIS_LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY=...` | The same with Anthropic. |
+| `IRIS_LLM_DAILY_MAX=200` | The most AI requests per day |
+| `IRIS_LYRICS=off` | Turns off the lyrics check |
+
+<details>
+<summary><b>More AI and search settings</b></summary>
+
+| Setting | Default | What it does |
+|---|---|---|
+| `IRIS_LLM_MODEL` | `gemini-3.5-flash-lite` for Gemini | Which model to use |
+| `IRIS_LLM_FALLBACK_MODEL` | none | A second model for when the first is busy |
+| `IRIS_LLM_FOR` | `lyrics` | `all` also uses it for commands Iris missed. In testing that once turned a real song into a command. |
+| `IRIS_LLM_TIMEOUT_MS` | `2500` | How long to wait for a command |
+| `IRIS_LLM_LYRIC_TIMEOUT_MS` | `9000` | How long to wait for a lyric search |
+| `IRIS_LYRICS_TIMEOUT_MS` | `3500` | How long to wait for LRCLIB |
+| `AKON_SEARCH_LIMIT` | `10` | Spotify results per search (10 is the maximum) |
+
+Try the AI step before you rely on it: `npm run eval:llm`.
+
+</details>
+
+<details>
+<summary><b>Running Iris on a server</b></summary>
+
+Read [Spotify's rules](#spotifys-rules) first. Iris is one Node.js service that also serves the web page. It has run on Render with the build command `npm install` and the start command `npm start`.
+
+Besides the settings from step 3, it needs:
+
+- `NODE_ENV=production`
+- `DATABASE_URL`, a PostgreSQL database that keeps people signed in
+- `SPOTIFY_REDIRECT_URI=https://YOUR-ADDRESS/auth/callback`, with the same address added in the Spotify Dashboard
+- HTTPS, which the microphone and sign-in both require
+
+Iris has not had an independent security review. Keep it to yourself and people you know.
+
+</details>
+
+## Tests
+
+```bash
+npm test        # no Spotify account, keys or internet needed
+npm run smoke   # clicks through the page in a real browser (needs Playwright)
+npm run eval    # scores understanding on the example requests
+```
+
+The tests use stand-ins for Spotify and the microphone. Before you call a change finished, also try it with your own voice, using [docs/MANUAL_CHECKS.md](docs/MANUAL_CHECKS.md).
 
 ## Contributing
 
-Iris is an evolving project. Contributions should be focused, tested and consistent with the existing architecture.
+New languages, dialects, example sentences and bug reports are all welcome.
 
-```bash
-git clone https://github.com/snorelax08/Iris-voice.git
-cd Iris-voice
-npm install
-npm test
-```
+1. Fork the repository and make a branch from `development`.
+2. Make one focused change. For a language, include example rows in `evaluation/iris_queries.csv`.
+3. Run `npm test` and `npm run eval -- --check`.
+4. Open a pull request into `development`. Say what you tried with a real voice and what you didn't.
 
-Please preserve existing test coverage, document behavioural changes and never commit credentials or local environment files.
+Never include keys, `.env` files or recordings of people.
 
-## License
+## Licence and thanks
 
-Iris's code is released under the [MIT License](LICENSE). It does not cover the Spotify name and logo (`frontend/spotify-logo.png`), which belong to Spotify, or the Anek Latin font, which has its own [SIL Open Font License](frontend/fonts/OFL.txt). Music, album covers and lyrics shown by Iris belong to their owners.
+Iris is made by Atharwa Vatsyayan and released under the [MIT License](LICENSE). You can use, change and share the code if you keep the licence notice.
 
-## Acknowledgements
+The licence doesn't cover the Spotify name and logo, which belong to Spotify, or the Anek Latin font, which has its own [SIL Open Font License](frontend/fonts/OFL.txt). Music, covers and lyrics belong to their owners.
 
-- [Spotify Developer Platform](https://developer.spotify.com/documentation/web-api)
-- [Spotify Web Playback SDK](https://developer.spotify.com/documentation/web-playback-sdk)
-- [PostHog](https://posthog.com/)
-- [LRCLIB](https://lrclib.net/) — lyrics
-- [Google Gemini](https://ai.google.dev/) and [Anthropic](https://www.anthropic.com/) — optional AI-assisted song resolution
-- [Node.js](https://nodejs.org/)
-- [Express](https://expressjs.com/)
+Thanks to [LRCLIB](https://lrclib.net/) for free lyrics, and to [Spotify](https://developer.spotify.com/), [PostHog](https://posthog.com/), [Node.js](https://nodejs.org/) and [Express](https://expressjs.com/).
 
----
+<div align="center">
 
-**Iris — Your music, one conversation away.**
+**Iris. Your music, in your own words.**
 
-Built with curiosity, music and a lot of iteration.
+</div>
