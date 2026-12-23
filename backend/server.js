@@ -65,6 +65,11 @@ if (sessionStore) {
 
 app.use(session(sessionOptions));
 
+// The browser needs the PostHog key, but it belongs to whoever runs Iris, not in the code.
+app.get('/config.js', (req, res) => {
+  res.type('application/javascript').send(`window.IRIS_POSTHOG_KEY = ${JSON.stringify(process.env.POSTHOG_KEY || '')};\n`);
+});
+
 app.use('/auth', authRoutes);
 app.use('/api', resolveRoutes);
 

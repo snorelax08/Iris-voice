@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — PostHog key is a setting (2026-12-24)
+
+- The PostHog key is no longer in the code. Set `POSTHOG_KEY` in `.env` (or the host's environment settings); without it no usage events are sent.
+
 ## Unreleased — showcase README (2026-12-24)
 
 - The README is rewritten in plain language: what Iris does, set-up, how to adapt it to another language, dialect or voice, limits, Spotify's rules and privacy. New screenshots in `docs/images/`. No code changes.
