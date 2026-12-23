@@ -5,12 +5,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Iris — Voice Music Assistant</title>
-  <meta name="theme-color" content="#1a2126" />
+  <meta name="theme-color" content="#000000" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="preload" href="fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="stage.css" />
+  <link rel="stylesheet" href="welcome.css" />
 </head>
 
 <body class="phase-off">
@@ -110,6 +111,24 @@
     </div>
   </main>
 
+  <!-- The first-time welcome, driven by welcome.js. -->
+  <section id="welcome" class="welcome" aria-label="Welcome to Iris" hidden>
+    <div id="wCol" class="w-col">
+      <h2 id="wBig" tabindex="-1">I’m Iris.</h2>
+      <p id="wSub" aria-live="polite"></p>
+      <form id="wForm" autocomplete="off">
+        <label class="sr-only" for="wBox" id="wBoxLabel">Your name</label>
+        <input id="wBox" type="text" maxlength="60" autocapitalize="words" spellcheck="false" enterkeyhint="next" />
+        <div id="wUnder">
+          <ul id="wPicks" aria-label="Your picks"></ul>
+          <ul id="wList" role="listbox" aria-label="Suggestions"></ul>
+        </div>
+      </form>
+      <div id="wActs"></div>
+      <p id="wLive" class="sr-only" aria-live="polite"></p>
+    </div>
+  </section>
+
   <p id="ambientText" class="ambient-text" aria-hidden="true"></p>
 
   <aside id="diag" class="drawer" aria-label="Help and diagnostics">
@@ -128,6 +147,11 @@
     </div>
     <h3>Keyboard</h3>
     <p class="drawer-note">Space plays or pauses, the left and right arrows skip, L starts listening.</p>
+    <div id="welcomeAgain" class="hidden">
+      <h3>Your artists and moods</h3>
+      <p class="drawer-note">Pick them again, and get a new eye. What you have now stays until you finish.</p>
+      <button id="welcomeAgainBtn" class="btn secondary" type="button">Do the welcome again</button>
+    </div>
     <h3>Recent commands</h3>
     <ul id="history" class="history" aria-label="Recent commands"></ul>
     <h3>Status</h3>
@@ -178,7 +202,10 @@
   <script src="polish.js"></script>
   <script src="palette.js"></script>
   <script src="eye.js"></script>
+  <script src="own-eye.js"></script>
+  <script src="pigment.js"></script>
   <script src="stage.js"></script>
+  <script src="welcome.js"></script>
   <script src="iris.js"></script>
 </body>
 

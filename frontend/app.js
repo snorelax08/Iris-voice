@@ -311,7 +311,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
-    if (voiceReady) VoiceControl.start();
+    // The first-time welcome asks for the microphone when it gets to "Now say", not over its first question.
+    const startVoice = () => { if (voiceReady) VoiceControl.start(); };
+    if (!(window.IrisWelcome && window.IrisWelcome.begin(startVoice))) startVoice();
 
     const onFirstGesture = (e) => {
       if (SpotifyController.activate()) {
@@ -662,7 +664,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const res = await fetch('/api/discover', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(request)
+        // The songs and artists picked in the welcome shape the mood queues.
+        body: JSON.stringify(Object.assign({}, request, { favourites: window.IrisWelcome && window.IrisWelcome.favourites() }))
       });
       if (!res.ok) throw httpError('discover', res);
       result = await res.json();
@@ -744,6 +747,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // The welcome's "Play it for me": the same as saying it.
+  window.addEventListener('iris:command', (e) => {
+    const command = e.detail && e.detail.text;
+    if (!command) return;
+    window.dispatchEvent(new CustomEvent('akon:heard', { detail: { command, transcript: command } }));
+    handleCommand(command, `${command} (tapped)`, []);
+  });
+
   async function changeVolume(delta) {
     const current = await SpotifyController.getVolume();
 
@@ -811,6 +822,18 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       switch (intent.type) {
         case 'play_song': {
+          // "Play Arijit Singh" is looked up as a song title and found "Arijit Singh Mashup" by someone
+          // else. When it is an artist they picked in the welcome, we know who is meant.
+          const picked = intent.intent === 'PLAY_TRACK' && window.IrisWelcome &&
+            window.IrisWelcome.artist([intent.query, ...altCommands.map((a) => AkonIntent.extractIntent(a).query || '')]);
+          if (picked) {
+            const artist = { kind: 'artist', uri: picked.uri, name: picked.name, artists: ['Artist'], art: picked.art };
+            setPending([artist], 0);
+            resolvedUi({ action: 'play', message: `Playing ${artist.name}.`, options: [artist], alternatives: [] });
+            await playResolved(artist, seq, commandId);
+            break;
+          }
+
           if (await handleStructured(intent, seq, commandId)) break;
 
           const alts = altCommands

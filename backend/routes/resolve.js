@@ -7,6 +7,7 @@ const { resolveSong } = require('../music/resolver');
 const { searchTracks, searchSpotify, getMyPlaylists, getPlaylistItems } = require('../music/spotifySearch');
 const { resolveCollection } = require('../music/collections');
 const discovery = require('../music/discovery');
+const { suggest, MOODS } = require('../music/suggest');
 const llm = require('../music/llm');
 const lyrics = require('../music/lyrics');
 const { extractIntent } = require('../../shared/intent');
@@ -116,6 +117,20 @@ router.post('/collection', async (req, res) => {
   }
 });
 
+// The welcome's picks live in the browser and arrive with the request: keep only what is well formed.
+function readFavourites(f) {
+  if (!f || typeof f !== 'object') return undefined;
+  const name = (v) => (typeof v === 'string' ? v.slice(0, 200).trim() : '');
+  const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
+  const out = { artists: list(f.artists, 5).map(name).filter(Boolean) };
+  for (const m of MOODS) {
+    out[m] = list(f[m], 3)
+      .filter((s) => s && typeof s.uri === 'string' && /^spotify:track:[A-Za-z0-9]{1,64}$/.test(s.uri))
+      .map((s) => ({ uri: s.uri, name: name(s.name), artists: list(s.artists, 10).map(name).filter(Boolean) }));
+  }
+  return out;
+}
+
 // Phase 5: mood / genre / language / activity discovery -> a queue of track uris.
 const PREF_KEYS = ['mood', 'genre', 'language', 'activity', 'era', 'energy'];
 router.post('/discover', async (req, res) => {
@@ -134,16 +149,34 @@ router.post('/discover', async (req, res) => {
     playlistItems: (id) => getPlaylistItems(id, getToken, { cacheScope })
   };
   try {
-    const result = await discovery.discover({ preferences, exclude, similarTo, excludeSimilar: !!body.excludeSimilar }, deps);
+    const result = await discovery.discover({ preferences, exclude, similarTo, excludeSimilar: !!body.excludeSimilar, favourites: readFavourites(body.favourites) }, deps);
     console.log(
       `[Iris:discover] "${result.label}" -> ${result.action} ${result.tracks.length} tracks ` +
-        `(playlists: ${result.debug.playlists.length}, seeds: ${result.debug.seeds.length}, errors: ${result.debug.errors}) [${result.debug.ms}ms]`
+        `(picked: ${result.debug.picked}, playlists: ${result.debug.playlists.length}, seeds: ${result.debug.seeds.length}, errors: ${result.debug.errors}) [${result.debug.ms}ms]`
     );
     res.json(result);
   } catch (err) {
     const status = err.status === 401 ? 401 : 502;
     console.error('[Iris:discover] failed:', err.message);
     res.status(status).json({ error: err.message });
+  }
+});
+
+// Artists and songs to choose from in the welcome.
+router.get('/suggest', async (req, res) => {
+  const str = (v) => (typeof v === 'string' ? v.slice(0, 80).trim() : '');
+  const type = str(req.query.type);
+  const q = str(req.query.q);
+  const mood = str(req.query.mood);
+  if (!['artist', 'track'].includes(type) || (type === 'track' && !q && !MOODS.includes(mood))) return res.status(400).json({ error: 'bad_request' });
+  const artists = [].concat(req.query.artist || []).map(str).filter(Boolean).slice(0, 5);
+  const getToken = () => getValidAccessToken(req);
+  const cacheScope = req.session.spotifyUserId || req.sessionID;
+  try {
+    res.json({ items: await suggest({ type, q, mood, artists }, { search: (query, kind) => searchSpotify(query, kind, getToken, { cacheScope }) }) });
+  } catch (err) {
+    console.error('[Iris:suggest] failed:', err.message);
+    res.status(err.status === 401 ? 401 : 502).json({ error: err.message });
   }
 });
 

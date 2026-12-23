@@ -190,3 +190,20 @@ Needs Chrome 139+, a microphone, speakers and Spotify Premium. Not run yet.
 | 4 | The same with "Iris, next", "Iris, volume up", "Iris, play Believer" | At least four of five right |
 | 5 | "Iris, play Kesariya", "Iris, gaana roko", "Iris, play Tum Hi Ho" | The right song or a pause. Debug info may say "Online recognition heard ..." |
 | 6 | Talk normally for five minutes with music on, say "Irish" once | Iris runs no command |
+
+## The welcome (2026-12-24, real account, mic and graphics card)
+
+Your browser shows the welcome on the first load. To see it again: **?** menu, "Do the welcome again".
+
+| # | Do this | Pass when |
+|---|---|---|
+| 1 | Open Iris and sign in. | Black page, shut eye, "I'm Iris." No microphone question yet. |
+| 2 | Type your name, press Enter. | The eye opens a crack while you type, then sits half open. |
+| 3 | Type artists you love, pick up to five. | The right artists come up with their real pictures, and colour soaks into the eye. |
+| 4 | Pick songs for the four moods; skip one. | Songs by your artists are offered first. |
+| 5 | Press Finish. | The eye shuts, about a second of black, then it opens in your colours. It moves smoothly. |
+| 6 | Allow the microphone and say the line it shows. | That artist plays, and the page looks and works as before. |
+| 7 | Say "Iris, play something sad" (or a mood you filled in). | Your songs for that mood are among the 20, with others by your artists. The debug log shows how many picks were used. |
+| 8 | Say "Iris, play sad Punjabi songs". | Works as before, without your picks. |
+| 9 | Reload. | No welcome; the eye is still yours. |
+| 10 | Make the window short and narrow during step 3. | Nothing overlaps the eye or falls off the page. |

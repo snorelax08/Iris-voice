@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — the welcome (2026-12-24)
+
+No new packages, keys or Spotify scopes. Tested in a cloud browser with fake Spotify answers and simulated speech only; not yet with a real account, voice, graphics card or phone (`docs/MANUAL_CHECKS.md`, "The welcome").
+
+- First visit: name, up to five artists, up to three songs each for happy, sad, chill and energy, then "Iris, play <first artist>". Everything after the name can be skipped, a reload keeps your place, and the microphone is asked for only at the last step. Flag `welcome`; "Do the welcome again" is in the help drawer.
+- The eye is yours (`own-eye.js`): shut until you type a name, half asleep while you pick, shut again on Finish, then open in colours read from your artists' and songs' pictures (`pigment.js`). Songs still tint it, but no longer change its pattern. With no song the page is black.
+- `GET /api/suggest` (`backend/music/suggest.js`): artists and songs from Spotify's search, songs by the picked artists first.
+- Plain mood requests put your songs for that mood into the 20, and add playlists and songs by your artists (`request.favourites` in `discovery.js`). Requests that name a language, genre, era or artist are unchanged.
+- Saying a picked artist's name plays that artist. The search answered "play Arijit Singh" with a mashup of that title and "the weekend" with a song called that (seen with stand-in results).
+- Picks are kept in the browser (`iris.profile`), so they belong to the browser, not to the Spotify account, and don't follow you to another computer.
+
 ## Unreleased — PostHog key is a setting (2026-12-24)
 
 - The PostHog key is no longer in the code. Set `POSTHOG_KEY` in `.env` (or the host's environment settings); without it no usage events are sent.
