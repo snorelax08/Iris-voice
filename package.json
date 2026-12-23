@@ -1,0 +1,32 @@
+{
+  "name": "iris",
+  "version": "1.0.0",
+  "description": "Voice-controlled music assistant that plays songs via the Spotify Web Playback SDK",
+  "main": "backend/server.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "nodemon backend/server.js",
+    "test": "node test/matching.test.js && node test/contract.test.js && node test/voice.test.js && node test/voicelevel.test.js && node test/duck.test.js && node test/collections.test.js && node test/verify.test.js && node test/context.test.js && node test/discovery.test.js && node test/lyrics.test.js && node test/llm.test.js && node test/auth.test.js && node test/palette.test.js",
+    "smoke": "node test/smoke/run.js",
+    "eval": "node test/eval/run.js",
+    "eval:llm": "node test/eval/llm-bakeoff.js"
+  },
+  "dependencies": {
+    "axios": "^1.7.2",
+    "connect-pg-simple": "^10.0.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-session": "^1.19.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.4"
+  },
+  "engines": {
+    "node": "20 || >=22"
+  },
+  "overrides": {
+    "minimatch": "^11.0.1"
+  }
+}
