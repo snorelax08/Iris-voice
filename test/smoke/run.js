@@ -133,6 +133,7 @@ async function newPage(browser, { loggedIn = true, viewport = { width: 1440, hei
       await new Promise((res) => setTimeout(res, 60));
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ action: 'play', tracks, label, message: `Playing ${label}: 12 songs.`, debug: { ms: 5, playlists: ['fake'], seeds: [] } }) });
     }
+    if (p === '/config.js') return route.fulfill({ contentType: 'application/javascript', body: 'window.IRIS_POSTHOG_KEY = "";' });
     let file = p === '/' ? '/index.html' : p;
     const full = file.startsWith('/shared/') ? path.join(ROOT, file) : path.join(ROOT, 'frontend', file);
     if (!fs.existsSync(full)) return route.fulfill({ status: 404, body: 'not found' });
