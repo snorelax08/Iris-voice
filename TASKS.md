@@ -1,5 +1,12 @@
 # TASKS.md — Iris Post-Audit Work
 
+## The welcome (2026-12-24)
+
+- [x] First-visit welcome, own eye, suggestions, picks used for mood requests (code + offline tests)
+- [ ] `docs/MANUAL_CHECKS.md` "The welcome" on a real account, microphone and graphics card
+- [ ] Later: songs similar to the picks (Spotify's recommendation tools are closed to this app)
+- [ ] Later: keep picks per account, once accounts are stored in a database again
+
 ## New design "Wide awake" (2026-12-22)
 
 - [x] 3D eye, cover colours, fitted song names, new icon (code + offline tests)

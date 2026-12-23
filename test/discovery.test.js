@@ -135,6 +135,41 @@ function mockDeps(extra = {}) {
       `"Hindi, not the usual Bollywood" -> Hindi seeds without Bollywood (${q.seeds.join(', ')})`);
   }
   {
+    // The welcome's picks (frontend/welcome.js) shape the mood queues.
+    const song = (id, name, artist) => ({ uri: `spotify:track:${id}`, name, artists: [artist] });
+    const favourites = {
+      artists: ['Eminem', 'Adele'], happy: [], chill: [], energy: [song('ly', 'Lose Yourself', 'Eminem')],
+      sad: [song('mb', 'Mockingbird', 'Eminem'), song('sly', 'Someone Like You', 'Adele'), song('un', 'My Own Demo', 'Unknown Singer')]
+    };
+    const names = (r) => r.tracks.map((t) => t.name);
+    const items = { e1: [tr('p1', 'Sing for the Moment', 'Eminem'), tr('p2', 'Mockingbird', 'Eminem')], e2: [tr('x1', 'Party Song', 'Eminem')], g1: Array.from({ length: 40 }, (_, i) => tr(`g${i}`, `General ${i}`, `Singer ${i}`)) };
+    const deps = () => mockDeps({
+      random: () => 0.99, // keeps the order
+      search: async (q, type) => {
+        if (type !== 'playlist') return [];
+        if (q === 'Eminem sad') return [{ id: 'e2', name: 'Eminem party', owner: { id: 'u' } }, { id: 'e1', name: 'eminem sad songs', owner: { id: 'u' } }];
+        return q === 'sad' ? [{ id: 'g1', name: 'sad hours', owner: { id: 'u' } }] : [];
+      },
+      playlistItems: async (id) => items[id] || []
+    });
+    const r = await D.discover({ preferences: { mood: 'sad' }, favourites }, deps());
+    report(r.tracks.length === D.QUEUE_MAX, `picks: still ${D.QUEUE_MAX} songs (${r.tracks.length})`);
+    report(['Mockingbird', 'Someone Like You', 'My Own Demo'].every((n, i) => names(r)[i * 3] === n), `picks: all three sad songs are in, first one opens (${names(r).slice(0, 7).join(', ')})`);
+    report(names(r).filter((n) => n === 'Mockingbird').length === 1, 'picks: a picked song is not there twice');
+    report(names(r).includes('Sing for the Moment') && !names(r).includes('Party Song'), 'picks: more by a picked artist only from a playlist of that mood');
+    const plain = await D.discover({ preferences: { mood: 'sad' } }, deps());
+    report(!names(plain).includes('Someone Like You') && plain.debug.picked === 0, 'no picks: nothing changes');
+    const out = await D.discover({ preferences: { mood: 'sad' }, exclude: ['artist:Eminem'], favourites }, deps());
+    report(!out.tracks.some((t) => t.artists.includes('Eminem')) && names(out).includes('Someone Like You'), 'picks: "but not Eminem" also leaves out picked Eminem songs');
+    const mood = (preferences, more) => (D.plan({ preferences, favourites, ...more }).picked || {}).mood || null;
+    report(mood({ activity: 'workout' }) === 'energy' && mood({ mood: 'energetic' }) === 'energy' && mood({ energy: 'upbeat' }) === 'energy', 'picks: gym, energetic and upbeat use the Energy songs');
+    report(!mood({ mood: 'sad', language: 'punjabi' }) && !mood({ mood: 'romantic' }) && !mood({ mood: 'sad' }, { similarTo: 'Adele' }), 'picks: not used for "sad Punjabi", "romantic" or "like Adele"');
+    const english = D.plan({ preferences: { mood: 'sad' }, favourites }).seeds;
+    report(english.length > 0 && english.every((n) => D.SEEDS.find((s) => s.name === n).tags.has('english')), `picks: seeds stay in the languages they listen to (${english.join(', ')})`);
+    const only = await D.discover({ preferences: { mood: 'sad' }, favourites }, mockDeps({ search: async () => [], playlistItems: async () => [] }));
+    report(only.action === 'play' && only.tracks.length === 3, 'picks: they play even when Spotify finds nothing else');
+  }
+  {
     // Real-account check 2026-12-20: how Chrome en-IN actually wrote the Phase 5 requests.
     const heard = [
       ['kutch romantic chalao but arijit ke alawa', 'DISCOVER_BY_MOOD', { mood: 'romantic' }, ['artist:arijit']],

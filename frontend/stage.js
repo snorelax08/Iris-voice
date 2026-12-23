@@ -35,7 +35,9 @@
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   };
   const reduceMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const Eye = window.IrisEye || { state: {}, goal: {}, start: () => false, resize() {}, paint() {}, cut: async (ready, swap) => { await ready; swap(); } };
+  // The person's own eye, or with the flag off the one that differs per song. Same interface.
+  const own = flag('welcome') && !!window.IrisOwnEye;
+  const Eye = (own ? window.IrisOwnEye : window.IrisEye) || { state: {}, goal: {}, start: () => false, resize() {}, paint() {}, cut: async (ready, swap) => { await ready; swap(); } };
 
   const S = {
     phase: 'off', reason: 'login', signedIn: false, playing: false,
@@ -61,7 +63,8 @@
   });
 
   // ------------------------------------------------------------ colours from the album cover (flag: tint)
-  const REST = { bg: '#1a2126', outer: '#7d95a3', inner: '#c3d1d8', hi: '#f2f8fb', ink: '#eef2f4', accent: '#dfe7ea' };
+  // No song: with their own eye the page is black and the eye shows its own colours.
+  const REST = own ? { bg: '#000000', ink: '#ececec', accent: '#e4e4e4' } : { bg: '#1a2126', outer: '#7d95a3', inner: '#c3d1d8', hi: '#f2f8fb', ink: '#eef2f4', accent: '#dfe7ea' };
   const seen = new Map(); // cover url -> promise of its palette
   function coverPalette(url) {
     if (!url || !flag('tint') || !window.IrisPalette) return Promise.resolve(REST);
@@ -92,7 +95,7 @@
     root.setProperty('--accent', palette.accent);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = palette.bg;
-    Eye.paint(palette, seed);
+    Eye.paint(own && palette === REST ? null : palette, seed);
   }
   paint(REST);
 
@@ -189,6 +192,7 @@
 
   // ------------------------------------------------------------ layout: where the eye sits, how big the words get
   function layout() {
+    if (window.IrisWelcome && window.IrisWelcome.active) { window.IrisWelcome.place(); return; }
     const W = window.innerWidth;
     const H = window.innerHeight;
     const phone = W < 760; // same width as the media query in stage.css
@@ -491,7 +495,7 @@
     $('spotifyLink').href = id ? `https://open.spotify.com/track/${id[1]}` : 'https://open.spotify.com/';
     if (!art) paint(REST);
   }
-  // Every song has its own iris: the same song always gets the same one.
+  // eye.js only: every song has its own iris, and the same song always gets the same one.
   const seedOf = (track) => 1 + [...`${track.name}${track.uri}`].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 97, 7);
 
   // A blink is the cut between two songs.

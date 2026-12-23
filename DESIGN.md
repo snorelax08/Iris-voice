@@ -9,16 +9,19 @@ one very big line: the song name, your own words while you speak, or what Iris n
 | File | Role |
 |---|---|
 | `frontend/eye.js` | The 3D eye: one WebGL2 shader, no library. Lids, gaze, pupil, blink. `window.IrisEye`. |
+| `frontend/own-eye.js` | The person's own eye, same interface as `eye.js`. Used while flag `welcome` is on; `eye.js` when it is off. |
+| `frontend/pigment.js` | Pictures of the picked artists and songs -> iris colours. Pure, tested in `test/pigment.test.js`. |
+| `frontend/welcome.js`, `welcome.css` | The first-visit welcome. |
 | `frontend/palette.js` | Album cover pixels -> page and iris colours (OKLCH). Pure, tested in `test/palette.test.js`. |
 | `frontend/stage.js` | Which words are big, how they fit, player buttons, options, notes, full screen, log out. |
-| `frontend/stage.css` | The only stylesheet. (`style.css` and `polish.css` are gone; what was still used moved here.) |
+| `frontend/stage.css` | The page's stylesheet. (`style.css` and `polish.css` are gone; what was still used moved here.) |
 | `frontend/iris.js` | Captions, `body.phase-*`, and the 2D eye used when the 3D one can't run. |
 | `frontend/polish.js` | Toasts, recent commands, hint text, keyboard. Unchanged. |
 | `frontend/fonts/` | Anek Latin (variable width and weight), SIL Open Font License, served by us. |
 | `frontend/icon.svg`, `icon-192.png`, `icon-512.png` | "Sound iris": an iris made of sound bars. The SVG has fewer, thicker bars so it reads at tab size. |
 
 Script order: `flags.js`, `analytics.js`, Spotify SDK, `intent.js`, `verify.js`, `context.js`, `spotify.js`,
-`voice.js`, `voicelevel.js`, `duck.js`, `app.js`, `polish.js`, `palette.js`, `eye.js`, `stage.js`, `iris.js`.
+`voice.js`, `voicelevel.js`, `duck.js`, `app.js`, `polish.js`, `palette.js`, `eye.js`, `own-eye.js`, `pigment.js`, `stage.js`, `welcome.js`, `iris.js`.
 `stage.js` must come before `iris.js`: it decides whether the 2D eye is needed.
 
 ## What the eye means
@@ -34,8 +37,20 @@ Script order: `flags.js`, `analytics.js`, Spotify SDK, `intent.js`, `verify.js`,
 | Glances left or right | Previous or next |
 
 The reflection in the eye is a window whose five panes are sound bars, like the icon.
-Every song gets its own iris pattern, and the same song always gets the same one.
+The iris pattern belongs to the person and songs only change its colours. (Flag `welcome` off: every song gets its own pattern, always the same one.)
 Nothing moves "to the beat": Spotify gives no audio data to apps like this one.
+
+## The welcome
+
+Black page, grey words, text beside the eye (phones: below it), four text sizes and no others.
+The colours come only from the pictures of what was picked.
+
+| Step | The eye |
+|---|---|
+| Name, nothing typed | Shut |
+| Name typed, artists, moods | Half asleep; each pick soaks in as colour |
+| Finish | Shuts, about a second of black, opens fully in their colours |
+| First command | The normal page takes over |
 
 ## Words
 

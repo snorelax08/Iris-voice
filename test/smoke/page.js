@@ -183,9 +183,10 @@ module.exports = async function page(browser, h) {
       const c = await p.$eval('#irisCanvas', (e) => { const r = e.getBoundingClientRect(); return [r.width, r.height]; });
       check(!(await bodyHas(p, 'eye-3d')) && Math.abs(c[0] - c[1]) < 1 && c[0] >= 500, `page: flag eye3d off gives the 2D eye (${c.map(Math.round)})`);
       check(await waitFor(async () => (await eyeLight(p)) > 8, 8000), 'page: the 2D eye is drawn');
-      const corner = await p.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return { x: r.left + 6, y: r.bottom - 14 }; });
-      check((await light(p, corner)) > 15, 'page: no black square around the 2D eye');
       check(await play(p), 'page: the page works the same with it');
+      const corner = await p.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return { x: r.left + 6, y: r.bottom - 14 }; });
+      // Checked with a song on: at rest the whole page is black now.
+      check(await waitFor(async () => (await light(p, corner)) > 15), 'page: no black square around the 2D eye');
       await shot(p, 'eye-2d');
       check(state.errors.length === 0, `page: 2D, no errors ${state.errors.join(' | ')}`);
       await ctx.close();

@@ -1,6 +1,6 @@
 // Browser smoke test (optional; needs Chromium + Playwright, not part of `npm test`).
 //   npm run smoke            -> runs the contract behaviours headlessly
-//   npm run smoke -- page    -> only test/smoke/page.js (also: scenarios, bugfixes)
+//   npm run smoke -- page    -> only test/smoke/page.js (also: scenarios, bugfixes, welcome)
 //   SCREENS=1 npm run smoke  -> also writes docs/screens/*.png at 390x844 and 1440x900
 //
 // The REAL frontend is served from disk through Playwright request interception; the
@@ -29,6 +29,8 @@ const SCREENS = process.env.SCREENS === '1';
 const SHOT_DIR = path.join(ROOT, 'docs', 'screens');
 const FAKES = fs.readFileSync(path.join(__dirname, 'fakes.js'), 'utf8');
 
+const { suggest } = require('../../backend/music/suggest');
+
 const ART = { believer: ['#2b5d8a', '#e3b04b'], iris: ['#5b2a3c', '#d9c2a3'], pastel: ['#3a4a6b', '#c7a6d9'], stronger: ['#1d1d1d', '#c94f3a'] };
 const artUrl = (k) => `${ORIGIN}/__art/${k}.svg`;
 const track = (id, name, artists, artKey, score) => ({ uri: `spotify:track:${id}`, albumUri: `spotify:album:${id}`, name, artists, art: artKey ? artUrl(artKey) : null, score });
@@ -54,6 +56,20 @@ function resolve(query) {
   return { body: { action: 'not_found', options: [], confidence: 0, source: 'fake', message: "I couldn't find that song. Try saying the title and the artist.", debug: { ms: 3, top: [] } } };
 }
 
+// Fake Spotify search behind the real suggestions code (backend/music/suggest.js).
+const LONG = ['Pandit Hariprasad Chaurasia and Ensemble', 'The Royal Philharmonic Concert Orchestra', 'Nusrat Fateh Ali Khan & Party of Lahore', 'Shankar Mahadevan and Friends Live', 'Vishwa Mohan Bhatt with Ry Cooder Trio'];
+const PEOPLE = ['Arijit Singh', 'The Weeknd', 'Taylor Swift', 'Diljit Dosanjh', 'Coldplay', 'Eminem', 'A.R. Rahman', 'Billie Eilish', ...LONG];
+const slug = (s) => s.replace(/\W/g, '');
+const pic = (s) => [{ url: `${ORIGIN}/__art/${['believer', 'iris', 'pastel', 'stronger'][s.length % 4]}.svg`, width: 300 }];
+async function fakeSearch(q, type) {
+  const by = (q.match(/artist:"([^"]+)"/) || [])[1];
+  if (type === 'artist') return PEOPLE.filter((n) => (by ? n === by : n.toLowerCase().includes(q.toLowerCase()))).map((n) => ({ uri: `spotify:artist:${slug(n)}`, name: n, images: pic(n) }));
+  const title = (q.match(/track:"([^"]+)"/) || [])[1];
+  const song = (n, a) => ({ uri: `spotify:track:${slug(n)}`, name: n, artists: [{ name: a }], album: { images: pic(n) } });
+  return title ? [song(title, by)] : by ? [1, 2, 3, 4].map((i) => song(`${by} song ${i}`, by)) : q === 'zzz' ? [] : [song(`${q} one`, 'Singer A'), song(`${q} two`, 'Singer B')];
+}
+const PROFILE = { seed: 7, step: 6, name: 'Test', picks: { artists: [], happy: [], sad: [], chill: [], energy: [] } };
+
 // Phase 2: fake /api/collection (artist / album / playlist -> context uri).
 const ctxOpt = (kind, id, name, sub) => ({ kind, uri: `spotify:${kind}:${id}`, id, name, artists: [sub], art: null, score: 0.95 });
 function collection(body) {
@@ -75,10 +91,10 @@ function collection(body) {
 
 const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
 
-async function newPage(browser, { loggedIn = true, viewport = { width: 1440, height: 900 }, statusFailures = 0, reducedMotion = 'no-preference', firstRunDone = true, logoutFails = false, init = [] } = {}) {
+async function newPage(browser, { loggedIn = true, viewport = { width: 1440, height: 900 }, statusFailures = 0, reducedMotion = 'no-preference', firstRunDone = true, welcomeDone = true, suggestFails = 0, suggestMs = 30, logoutFails = false, init = [] } = {}) {
   const ctx = await browser.newContext({ viewport, reducedMotion, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
-  const state = { resolves: [], collections: [], discovers: [], statusCalls: 0, errors: [] };
+  const state = { resolves: [], collections: [], discovers: [], suggests: [], statusCalls: 0, errors: [] };
   page.on('pageerror', (e) => state.errors.push(String(e)));
   // App log lines ([Iris] ...) at level error are expected in failure scenarios; real exceptions are not.
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|^\[Iris\]/.test(m.text())) state.errors.push(m.text()); });
@@ -89,6 +105,8 @@ async function newPage(browser, { loggedIn = true, viewport = { width: 1440, hei
   for (const sc of init) await page.addInitScript(sc);
   await page.addInitScript(`Object.assign(window.__catalog, ${JSON.stringify(catalog)});`);
   if (firstRunDone) await page.addInitScript(`try { localStorage.setItem('iris.firstRunDone', '1'); } catch (e) {}`);
+
+  if (welcomeDone) await page.addInitScript(`try { localStorage.setItem('iris.profile', ${JSON.stringify(JSON.stringify(PROFILE))}); } catch (e) {}`);
 
   await page.route('**/*', async (route) => {
     const req = route.request();
@@ -116,6 +134,14 @@ async function newPage(browser, { loggedIn = true, viewport = { width: 1440, hei
       const r = resolve(body.query || '');
       await new Promise((res) => setTimeout(res, 120));
       return route.fulfill({ status: r.status || 200, contentType: 'application/json', body: JSON.stringify(r.body) });
+    }
+    if (p === '/api/suggest') {
+      const q = url.searchParams;
+      state.suggests.push(url.search);
+      await new Promise((res) => setTimeout(res, suggestMs));
+      if (state.suggests.length <= suggestFails) return route.fulfill({ status: 502, contentType: 'application/json', body: '{}' });
+      const items = await suggest({ type: q.get('type'), q: q.get('q') || '', mood: q.get('mood') || '', artists: q.getAll('artist') }, { search: fakeSearch });
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ items }) });
     }
     if (p === '/api/collection') {
       const body = JSON.parse(req.postData() || '{}');
@@ -201,7 +227,7 @@ async function main() {
   const browser = await chromium.launch();
   try {
     const only = process.argv[2]; // e.g. `npm run smoke -- page` runs one file
-    for (const file of ['scenarios', 'bugfixes', 'page']) {
+    for (const file of ['scenarios', 'bugfixes', 'page', 'welcome']) {
       if (!only || only === file) await require(`./${file}`)(browser, module.exports);
     }
   } catch (err) {
