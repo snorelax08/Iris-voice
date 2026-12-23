@@ -2,14 +2,14 @@
 (function () {
   "use strict";
 
-  // Keep your existing PostHog Project API token here.
-  const POSTHOG_KEY = "phc_rVP7k3RMbWSJb8pgFaXsGgiA79Xxyxw74vEp3wMhWxKd".trim();
+  // From POSTHOG_KEY on the server (via /config.js), so a copy of Iris reports to
+  // whoever runs it, or to nobody, and never to the original author.
+  const POSTHOG_KEY = String(window.IRIS_POSTHOG_KEY || "").trim();
 
   const API_HOST = "https://us.i.posthog.com";
-  const PLACEHOLDER = "PASTE_YOUR_EXISTING_POSTHOG_PROJECT_TOKEN_HERE";
 
-  if (!POSTHOG_KEY || POSTHOG_KEY === PLACEHOLDER) {
-    console.warn("[Iris Analytics] Project token not configured.");
+  if (!POSTHOG_KEY) {
+    console.info("[Iris Analytics] Off: POSTHOG_KEY is not set.");
 
     const noOp = function () {};
 

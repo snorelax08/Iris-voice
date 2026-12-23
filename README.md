@@ -289,7 +289,7 @@ Iris has been tuned to one voice so far. Yours may do better or worse, which is 
 
 ### Built with
 
-Plain JavaScript, HTML and CSS · Node.js and Express · the browser's Web Speech API · Spotify Web API and Web Playback SDK · WebGL2 for the eye · [LRCLIB](https://lrclib.net/) for lyrics · Gemini or Anthropic (optional) · PostHog for usage statistics
+Plain JavaScript, HTML and CSS · Node.js and Express · the browser's Web Speech API · Spotify Web API and Web Playback SDK · WebGL2 for the eye · [LRCLIB](https://lrclib.net/) for lyrics · Gemini or Anthropic (optional) · PostHog for usage statistics (optional)
 
 <details>
 <summary><b>Find your way around the code</b></summary>
@@ -335,7 +335,7 @@ Checked in December 2026, against the policy that takes effect on 7 January 2027
 - **Your voice:** Chrome's normal speech recognition sends sound to Google. The on-device download keeps the main recognition on your computer, but the extra Hindi listener still works online unless you set `secondEar: false`.
 - **Your Spotify sign-in:** tokens are encrypted and stay on the server you run.
 - **Lyrics:** for requests by lyrics, song titles and artists are looked up on LRCLIB.
-- **Usage statistics:** Iris sends events such as "song played" or "command failed" to PostHog, without what you said or which song it was. **In a copy of this project they go to the original author's account.** To stop that, set `POSTHOG_KEY = ""` in `frontend/analytics.js`, or use your own key.
+- **Usage statistics:** Iris sends events such as "song played" or "command failed" to PostHog, without what you said or which song it was. They are off unless you set `POSTHOG_KEY` in `.env` to your own PostHog project key. If you run Iris for friends, their events go to your project, so tell them.
 
 ## Optional settings
 
@@ -347,6 +347,7 @@ Add these to `.env` if you want them.
 | `IRIS_LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY=...` | The same with Anthropic. |
 | `IRIS_LLM_DAILY_MAX=200` | The most AI requests per day |
 | `IRIS_LYRICS=off` | Turns off the lyrics check |
+| `POSTHOG_KEY=...` | Sends usage statistics to your own PostHog project (US cloud). Empty by default. |
 
 <details>
 <summary><b>More AI and search settings</b></summary>
