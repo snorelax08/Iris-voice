@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — iPhone fixes (2026-12-24)
+
+From two real iPhone logs (Chrome and Safari, iOS 27.2). Tested offline with a simulated phone only; `docs/MANUAL_CHECKS.md` "iPhone" needs the real one.
+
+- Iris no longer cuts off speech recognition on an iPhone or iPad. On iOS 27 a session that is stopped leaves the next ones deaf for about a minute ([WebKit bug 321436](https://bugs.webkit.org/show_bug.cgi?id=321436)), and Iris stopped one after commands, after a voice without words and every 25 s in a quiet room. Commands are now read from the text as it appears.
+- Two taps in a row without a word heard: Iris says that the phone passes her no sound, and rests the microphone for a minute, which brings it back.
+- The second microphone capture (echo cancelling) and the lowering of the music are off there: Safari's recognizer can't use the first, and a web page can't change the volume on iOS. The volume button is hidden and "volume 40" says that the side buttons do it.
+- A look at another app no longer leaves the microphone "Blocked".
+- One spoken command could run twice on an iPhone, because Safari can send the same final text twice.
+- "Mr. Rager" heard as "mr raju": when nothing fits the words as written, the last word is also tried as an English "-er". It plays only a song with exactly that title; a single word is only offered.
+- A song that Spotify accepted but did not start is asked for once more before Iris says "isn't playing yet". A player that Spotify no longer knows is connected again. A song that can't be started says so.
+- Phones: the microphone state sits under the name instead of touching the buttons, and the Spotify logo is no longer cut off on narrow screens.
+- Code review of this change, fixed with fakes only: artists, playlists and mood queues also connect a lost player again; two silent taps start a rest only within a minute of each other, and the microphone button doesn't end the rest early; "iris" and "pause" arriving together are no longer taken for a copy; a session that iOS ended while Iris was off screen is started again; earlier words that Safari rewrites, or "eris" for "Iris", no longer hide the next command; the "-er" guess needs exactly the same words as the title and keeps "remix"; an artist whose first song was already playing isn't started twice.
+- Known limits: muting has to end the session, so Iris may stay deaf for a minute after unmuting, and starting music can silence iOS speech recognition by itself.
+
 ## Unreleased — ready to host (2026-12-24)
 
 - The server no longer crashes when the hosted database closes an idle connection.

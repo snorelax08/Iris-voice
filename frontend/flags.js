@@ -41,4 +41,10 @@
   for (k in defaults) flags[k] = defaults[k];
   for (k in overrides) if (Object.prototype.hasOwnProperty.call(defaults, k)) flags[k] = !!overrides[k];
   window.IRIS_FLAGS = flags;
+
+  // iPhone and iPad: every browser there is Safari inside. Speech recognition breaks when it is cut
+  // off, and a page can't change the volume (voice.js, duck.js, app.js). An iPad says it is a Mac.
+  var nav = window.navigator || {};
+  window.IRIS_IOS = /iPhone|iPad|iPod/.test(nav.userAgent || '') || (/Macintosh/.test(nav.userAgent || '') && nav.maxTouchPoints > 1);
+  if (window.IRIS_IOS) document.documentElement.classList.add('ios');
 })();
