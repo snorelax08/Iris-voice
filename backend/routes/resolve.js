@@ -13,6 +13,13 @@ const { extractIntent } = require('../../shared/intent');
 
 const router = express.Router();
 
+// On a public address anyone can call these, and a lyric line reaches the AI key before
+// Spotify checks the sign-in. So no sign-in, no lookup.
+router.use(['/resolve', '/collection', '/discover'], (req, res, next) => {
+  if (req.session && req.session.spotifyTokens) return next();
+  res.status(401).json({ error: 'not_logged_in' });
+});
+
 router.post('/resolve', async (req, res) => {
   const body = req.body || {};
   const query = typeof body.query === 'string' ? body.query.slice(0, 200) : '';
