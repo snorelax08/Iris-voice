@@ -304,6 +304,7 @@ Plain JavaScript, HTML and CSS · Node.js and Express · the browser's Web Speec
 | `frontend/app.js` | Connects voice, requests and playback |
 | `frontend/spotify.js`, `verify.js` | The Spotify player, and checking that it obeyed |
 | `frontend/eye.js`, `palette.js`, `stage.js`, `iris.js` | The eye, the colours and the page |
+| `frontend/share.js` | The picture for stories and posts |
 | `frontend/flags.js` | Switches for turning features on and off |
 | `backend/auth.js` | Spotify sign-in |
 | `backend/music/` | Song search, scoring, playlists, moods and lyrics |
