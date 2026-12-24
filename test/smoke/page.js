@@ -129,14 +129,73 @@ module.exports = async function page(browser, h) {
       const { page: p, ctx, state } = await open();
       await play(p);
       const again = p.waitForEvent('framenavigated');
+      await p.click('#menuBtn');
       await p.click('#logoutBtn');
       await again;
       check(state.logouts === 1, 'page: log out ends the session and reloads');
       await ctx.close();
       const bad = await open({ logoutFails: true });
+      await bad.page.click('#menuBtn');
       await bad.page.click('#logoutBtn');
       check(await toast(bad.page, /Could not log out/) && !(await bad.page.isDisabled('#logoutBtn')), 'page: a failed log out says so and can be tried again');
       await bad.ctx.close();
+    },
+    // ---- the menu and the picture to share
+    async () => {
+      // Headless Chromium has no share sheet: this one remembers what it was given.
+      const init = [`window.__shared = []; navigator.canShare = () => true;
+        navigator.share = async (d) => { window.__shared.push(d); if (window.__shareFails) throw new DOMException('no', window.__shareFails); };`];
+      const { page: p, ctx, state } = await open({ init });
+      const picture = () => p.$eval('#sharePic', (e) => `${e.naturalWidth}x${e.naturalHeight}`);
+      const ready = () => waitFor(() => p.isEnabled('#shareGo'), 15000);
+      await p.click('#menuBtn');
+      check(await visible(p, '#shareBtn') && await visible(p, '#logoutBtn'), 'page: the menu offers share and log out');
+      await p.keyboard.press('Escape');
+      check(!(await visible(p, '#menu')) && (await p.evaluate(() => document.activeElement.id)) === 'menuBtn', 'page: Escape closes the menu');
+      await p.click('#menuBtn');
+      await p.mouse.click(5, 300);
+      check(!(await visible(p, '#menu')), 'page: so does a click elsewhere');
+      await p.click('#menuBtn');
+      await p.click('#shareBtn');
+      check(await ready() && !(await visible(p, '#shareLink')), 'page: Iris itself can be shared before the first song');
+      await p.click('#shareClose');
+      await play(p);
+      await p.click('#menuBtn');
+      await p.click('#shareBtn');
+      check(await ready() && await waitFor(async () => (await picture()) === '1080x1920'), `page: a story is 1080x1920 (${await picture()})`);
+      check(/Believer by Imagine Dragons/.test(await p.getAttribute('#sharePic', 'alt')), 'page: the picture is of the song that is playing');
+      await p.click('#shareGo');
+      const sent = await p.evaluate(() => window.__shared.map((d) => [Object.keys(d).join(), d.files[0].type, d.files[0].name, d.files[0].size > 50000]));
+      check(sent.length === 1 && sent[0].join('|') === 'files|image/jpeg|Iris Believer story.jpg|true', `page: Share hands over one picture (${sent})`);
+      await p.click('text=Post');
+      check(await waitFor(async () => (await picture()) === '1080x1350', 15000) && await ready(), `page: a post is 1080x1350 (${await picture()})`);
+      await p.evaluate(() => { window.__shareFails = 'AbortError'; });
+      await p.click('#shareGo');
+      check((await text(p, '#shareNote')) === '', 'page: closing the share sheet is not an error');
+      await p.evaluate(() => { window.__shareFails = 'NotAllowedError'; });
+      await p.click('#shareGo');
+      check(await waitFor(async () => /Save the picture/.test(await text(p, '#shareNote'))), 'page: a share that fails says what to do');
+      const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#shareSave')]);
+      check(dl.suggestedFilename() === 'Iris Believer post.jpg', `page: Save downloads the picture (${dl.suggestedFilename()})`);
+      await putOn(p, LONG);
+      check(await waitFor(async () => /Our Lawyer/.test(await p.getAttribute('#sharePic', 'alt')), 15000), 'page: the picture follows the next song');
+      await p.keyboard.press('Escape');
+      check(await waitFor(async () => !(await visible(p, '#share'))) && await waitFor(async () => (await eyeLight(p)) > 15, 6000), 'page: afterwards the eye on the page is still there');
+      check(state.errors.length === 0, `page: share, no errors ${state.errors.join(' | ')}`);
+      await ctx.close();
+    },
+    async () => {
+      const { page: p, ctx, state } = await open({ viewport: { width: 320, height: 568 }, init: ["localStorage.setItem('iris.flags', '{\"eye3d\":false}'); navigator.canShare = () => true;"] });
+      await play(p);
+      await p.click('#menuBtn');
+      await p.click('#shareBtn');
+      check(await waitFor(() => p.isEnabled('#shareGo'), 15000), 'page: the picture works with the 2D eye too');
+      await sleep(600);
+      const m = await p.evaluate(() => ({ pic: document.getElementById('sharePic').getBoundingClientRect().height, end: document.getElementById('shareLink').getBoundingClientRect().bottom }));
+      check(m.pic > 150 && m.end <= 568, `page: picture and buttons fit on a small phone (${JSON.stringify(m)})`);
+      await shot(p, 'share-320');
+      check(state.errors.length === 0, `page: share 2D, no errors ${state.errors.join(' | ')}`);
+      await ctx.close();
     },
     // ---- choosing
     async () => {

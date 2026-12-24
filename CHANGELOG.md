@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — share menu (2026-12-24)
+
+Tested offline with a stand-in Spotify and share sheet only; `docs/MANUAL_CHECKS.md` "Share" needs a real phone.
+
+- The log out button is now a small iris in the song's colours. It opens a menu with "Share this screen" and "Log out of Spotify".
+- Sharing makes a picture of the Iris screen for a story or status (1080x1920) or a post (1080x1350): the song's eye, its name, the whole cover, artist and Spotify's logo. It is made in the browser and is not uploaded by Iris.
+- "Share picture" opens the device's own share sheet. Where a browser can't share files there is only "Save picture". "Copy song link" copies the Spotify link, for a link sticker.
+- A website can't open Instagram's story editor directly; only installed apps can.
+
 ## Unreleased — iPhone fixes (2026-12-24)
 
 From two real iPhone logs (Chrome and Safari, iOS 27.2). Tested offline with a simulated phone only; `docs/MANUAL_CHECKS.md` "iPhone" needs the real one.
