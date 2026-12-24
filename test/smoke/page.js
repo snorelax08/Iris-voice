@@ -138,6 +138,13 @@ module.exports = async function page(browser, h) {
       check(await toast(bad.page, /Could not log out/) && !(await bad.page.isDisabled('#logoutBtn')), 'page: a failed log out says so and can be tried again');
       await bad.ctx.close();
     },
+    // ---- a friend who was not added in the Spotify Dashboard
+    async () => {
+      const { page: p, ctx } = await open({ loggedIn: false });
+      await p.goto(new URL('/?error=not_invited', p.url()).href);
+      check(await waitFor(async () => /guest list/.test(await text(p, '#stageNote'))), 'page: someone who was not added is told to ask for it');
+      await ctx.close();
+    },
     // ---- choosing
     async () => {
       const { page: p, ctx } = await open();

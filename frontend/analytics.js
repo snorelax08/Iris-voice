@@ -15,6 +15,8 @@
 
     window.IrisAnalytics = Object.freeze({
       capture: noOp,
+      identify: noOp,
+      reset: noOp,
       optIn: noOp,
       optOut: noOp,
       getConsentStatus: function () {
@@ -307,6 +309,21 @@
   window.IrisAnalytics = Object.freeze({
 
     capture: capture,
+
+    // The code from /auth/status, never a name, email or Spotify id: keeps each
+    // person's use apart and joins their devices.
+    identify: function (code) {
+      if (window.posthog && /^[0-9a-f]{16}$/.test(code)) {
+        window.posthog.identify(code);
+      }
+    },
+
+    // Log out: whoever signs in here next is a different person.
+    reset: function () {
+      if (window.posthog) {
+        window.posthog.reset();
+      }
+    },
 
     optIn: function () {
       if (window.posthog) {

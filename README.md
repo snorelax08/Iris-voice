@@ -130,7 +130,7 @@ npm start
 | `TOKEN_ENCRYPTION_KEY must be exactly 64 hexadecimal characters` | Generate a value with the command in step 3. |
 | "Connect Spotify" shows again after a restart | Normal on your own computer: sign-ins are kept in memory. |
 | Iris doesn't react to your voice | Check the browser's microphone permission, then open **?** and choose **Show Debug Info** to see what it heard. |
-| A friend can't sign in | Add them under User Management in your Spotify app. |
+| "This Spotify account isn't on the guest list yet" | In the Spotify Dashboard, open your app, then User Management, and add the friend's name and the exact email of their Spotify account. Up to five people besides you. |
 
 </details>
 
@@ -335,7 +335,7 @@ Checked in December 2026, against the policy that takes effect on 7 January 2027
 - **Your voice:** Chrome's normal speech recognition sends sound to Google. The on-device download keeps the main recognition on your computer, but the extra Hindi listener still works online unless you set `secondEar: false`.
 - **Your Spotify sign-in:** tokens are encrypted and stay on the server you run.
 - **Lyrics:** for requests by lyrics, song titles and artists are looked up on LRCLIB.
-- **Usage statistics:** Iris sends events such as "song played" or "command failed" to PostHog, without what you said or which song it was. They are off unless you set `POSTHOG_KEY` in `.env` to your own PostHog project key. If you run Iris for friends, their events go to your project, so tell them.
+- **Usage statistics:** Iris sends events such as "song played" or "command failed" to PostHog, without what you said or which song it was. Each person gets a code made from their Spotify account, so their use can be told apart; no name, email or Spotify id is sent. They are off unless you set `POSTHOG_KEY` in `.env` to your own PostHog project key. If you run Iris for friends, their events go to your project, so tell them.
 
 ## Optional settings
 
