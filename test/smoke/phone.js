@@ -70,18 +70,84 @@ module.exports = async function phone(browser, h) {
     },
     ...[['believer', 'spotify:track:believer'], ['some coldplay', 'spotify:artist:coldplay'], ['some jazz', 'spotify:track:disc0']].map(([what, uri]) => async () => {
       const { page, ctx } = await open(393, IPHONE);
-      // The phone's player lost its connection: 404 until it connects again.
+      // The page slept and Spotify dropped the player: 404 for that device from then on (real log).
+      await page.evaluate(() => { window.__dead.push('fake-device'); });
+      await say(page, `iris play ${what}`);
+      check(await waitFor(async () => (await playing(page)) === uri, 6000), `phone: a lost Spotify player is replaced and plays (${what})`);
+      await ctx.close();
+    }),
+    async () => {
+      const { page, ctx } = await open(393, IPHONE);
+      await say(page, 'iris play believer');
+      await waitFor(async () => (await playing(page)) === 'spotify:track:believer');
+      await waitFor(() => bodyHas(page, 'phase-idle'), 8000);
+      await say(page, 'iris pause');
+      await waitFor(() => page.evaluate(() => window.__player.state.paused));
       await page.evaluate(() => {
         const p = window.__player;
-        const before = p.calls.filter((c) => c === 'connect').length;
-        const real = window.fetch;
-        window.fetch = (u, o) => (/\/me\/player\/play/.test(String(u)) && p.calls.filter((c) => c === 'connect').length === before
-          ? Promise.resolve(new Response('{"error":"Device not found"}', { status: 404 })) : real(u, o));
+        p._set({ position: 61000 });
+        window.__dead.push('fake-device');
+        p.resume = () => Promise.resolve(); // says yes, does nothing
       });
-      await say(page, `iris play ${what}`);
-      check(await waitFor(async () => (await playing(page)) === uri, 6000), `phone: a lost Spotify player is connected again and plays (${what})`);
+      await say(page, 'iris resume');
+      check(await waitFor(async () => (await page.evaluate(() => window.__player.id)) === 'fake-device-2' && (await playing(page)) === 'spotify:track:believer', 8000), 'phone: "resume" on a lost player goes on with the song on a new one');
+      const body = await page.evaluate(() => window.__plays[window.__plays.length - 1]);
+      check(body.position_ms === 61000, `phone: and from where it was (${JSON.stringify(body)})`);
+      const taps = () => page.evaluate(() => window.__player.calls.filter((c) => c === 'activateElement').length);
+      await page.mouse.click(5, 300); await page.mouse.click(5, 300);
+      check((await taps()) === 1, 'phone: the new player gets its own tap for sound, once');
       await ctx.close();
-    })
+    },
+    async () => {
+      const { page, ctx } = await open(393, IPHONE);
+      const hide = (on) => page.evaluate((h) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, on);
+      const id = () => page.evaluate(() => window.__player.id);
+      const later = (ms) => page.evaluate((m) => { const real = Date.now; Date.now = () => real() + m; }, ms);
+      await hide(true); await later(60000); await hide(false); await h.sleep(2200);
+      check((await id()) === 'fake-device', 'phone: back after a minute, a player that still works is kept');
+      await page.evaluate(() => window.__dead.push('fake-device'));
+      const transfers = await page.evaluate(() => window.__api.filter((a) => a === 'PUT /me/player').length);
+      await hide(true); await later(60000); await hide(false);
+      check(await waitFor(async () => (await id()) === 'fake-device-2', 5000), 'phone: back after a minute, a dropped player is replaced before any command');
+      await h.sleep(300);
+      check((await page.evaluate(() => window.__api.filter((a) => a === 'PUT /me/player').length)) === transfers, 'phone: and it does not take music from another device');
+      await ctx.close();
+    },
+    async () => {
+      const { page, ctx } = await open(393, IPHONE);
+      const id = () => page.evaluate(() => window.__player.id);
+      // The Play button on a player that Spotify dropped while it played; no pause was reported.
+      await say(page, 'iris play believer');
+      await waitFor(async () => (await playing(page)) === 'spotify:track:believer');
+      await waitFor(() => bodyHas(page, 'phase-idle'), 8000);
+      await page.evaluate(() => { const p = window.__player; p._set({ paused: true, position: 5000 }); p.resume = () => Promise.resolve(); window.__dead.push('fake-device'); window.__api.length = 0; });
+      await page.click('#dockPlay');
+      check(await waitFor(async () => (await id()) === 'fake-device-2' && (await playing(page)) === 'spotify:track:believer', 6000), 'phone: the Play button on a lost player goes on with the song');
+      // An album that is gone: 404, but the player is fine.
+      await page.evaluate(() => { const real = window.fetch; let n = 0; window.fetch = (u, o) => (/player\/play/.test(String(u)) && !n++ ? Promise.resolve(new Response('{"error":{"message":"Resource not found"}}', { status: 404 })) : real(u, o)); });
+      await say(page, 'iris play iris');
+      await waitFor(async () => (await playing(page)) === 'spotify:track:iris');
+      check((await playing(page)) === 'spotify:track:iris' && (await id()) === 'fake-device-2', 'phone: another kind of 404 does not cost the player');
+      // Pause while the new player is being made.
+      await page.evaluate(() => { window.__dead.push('fake-device-2'); });
+      await page.evaluate(() => { const S = window.Spotify.Player.prototype; const c = S.connect; S.connect = function () { this.on = true; setTimeout(() => { this.on = false; c.call(this); }, 1500); return Promise.resolve(true); }; });
+      const got = page.evaluate(() => SpotifyController.playTrack('spotify:track:believer'));
+      await h.sleep(600);
+      await page.evaluate(() => SpotifyController.pause());
+      const answer = await got;
+      check(answer === null && !(await playing(page)), `phone: a pause wins over a song still waiting for the new player (${answer}, ${await playing(page)})`);
+      await ctx.close();
+    },
+    async () => {
+      const { page, ctx } = await open(393, IPHONE);
+      await page.evaluate(() => { window.__dead.push('fake-device'); window.__noNewPlayer = true; });
+      await say(page, 'iris play believer');
+      check(await waitFor(async () => /Reload the page/.test(await text(page, '#matchHint')), 16000), 'phone: if even a new player fails, Iris says to reload');
+      await ctx.close();
+    }
   ];
   const queue = scenarios.slice();
   await Promise.all([0, 1, 2].map(async () => { while (queue.length) await queue.shift()(); }));
