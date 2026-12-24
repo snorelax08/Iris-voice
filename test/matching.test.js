@@ -36,6 +36,10 @@ const CATALOG = [
   T('Believer', 'Imagine Dragons', 88, 'Evolve'),
   T('Bolívar Predestinado', 'Raúl Fuentes', 20),
   T('Beli', 'Someone', 90),
+  T('Blind', 'Someone', 95),
+  T('Blinding Lights', 'The Weeknd', 92),
+  T('Kolaveri Di', 'Anirudh Ravichander', 70),
+  T('Cola Very', 'Someone', 95),
   T('Believer (Kaskade Remix)', ['Imagine Dragons', 'Kaskade'], 40),
   T('Shape of You', 'Ed Sheeran', 90, '÷'),
   T('Shape of You (Acoustic)', 'Ed Sheeran', 40),
@@ -126,6 +130,10 @@ const cases = [
   ['bolivar predestinado', { play: 'Bolívar Predestinado' }, { alternatives: ['believer'] }],
   ['kesaria', { play: 'Kesariya (From "Brahmastra")' }, { alternatives: ['que seria'] }],
   ['tum hi', { play: 'Tum Hi Ho' }, { alternatives: ['que seria'] }],
+  // Part of a title, heard right, is no loose match; and the artist that was named still counts.
+  ['blinding', { play: 'Blinding Lights' }, { alternatives: ['blind'] }],
+  ['kolaveri', { play: 'Kolaveri Di' }, { alternatives: ['cola very'] }],
+  ['longer by kelly clarkson', { play: "Stronger (What Doesn't Kill You)", artist: 'Kelly Clarkson' }, { alternatives: ['stronger'] }],
   // Real log 2026-12-24 (iPhone): "Mr. Rager" written the way it sounds in India.
   ['mr raju', { play: 'Mr. Rager', artist: 'Kid Cudi' }],
   ['mr rager by kakkodi', { play: 'Mr. Rager', artist: 'Kid Cudi' }],

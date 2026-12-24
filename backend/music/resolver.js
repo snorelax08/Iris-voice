@@ -9,7 +9,7 @@
  */
 const { parseSongRequest, buildSearchQueries, soundsLikeEr } = require('./query');
 const { filterTracks, scoreTracks, pickBestTrack } = require('./rank');
-const { normalize } = require('./text');
+const { normalize, phonetic, phoneticTokens, artistSimilarity } = require('./text');
 const { extractIntent } = require('../../shared/intent');
 
 const BATCH = 3;
@@ -74,9 +74,13 @@ async function searchAndRank(req, search, trace, lyricsOn) {
     // But a loose match for the first reading does not beat the exact title of another one: "bilivar"
     // played "Bolívar Predestinado" although the on-device recognizer had "believer" (real log,
     // 2026-12-24). One at a time, best reading first: pooled, a lower "beli" ties with "believer".
-    const loose = decision.action !== 'play' || !decision.best.details.exact;
+    // Part of a title ("blinding") is no loose match, and a named artist holds for every hearing.
+    const loose = decision.action !== 'play' || !decision.best.details.part;
+    const named = first.readings.find((r) => r.artist);
+    const by = (t) => artistSimilarity(named.artist.map(phonetic), (t.artists || []).map((a) => phoneticTokens(a.name))) >= 0.5;
+    const theirs = named ? entries.filter((e) => by(e.track)) : entries;
     for (const alt of loose && !req.lyric ? req.readings.filter((r) => r.label === 'asr_alt') : []) {
-      const other = scoreTracks({ ...req, readings: [alt] }, entries);
+      const other = scoreTracks({ ...req, readings: [alt] }, theirs);
       const d = pickBestTrack(other, req);
       if (d.action === 'play' && d.best.details.exact && d.confidence - decision.confidence >= CLEARLY_BETTER) {
         ranked = other;

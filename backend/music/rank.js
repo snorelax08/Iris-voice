@@ -110,6 +110,7 @@ function scoreTrack(req, track, meta = {}) {
 
   let best = { score: 0, reading: null, titleSim: 0, artistSim: null };
   let exact = false; // the same words as the title: titleSim is 1 for a word one letter off too
+  let part = false; // every word asked for is in the title, letter for letter: "blinding" -> "Blinding Lights"
 
   for (const r of req.readings) {
     const qTitle = r.title.map(phonetic);
@@ -124,6 +125,7 @@ function scoreTrack(req, track, meta = {}) {
     for (const c of candidates) {
       const tSim = titleSimilarity(c.title, titleToks);
       exact = exact || c.title.join(' ') === titleToks.join(' ');
+      part = part || c.title.every((w) => titleToks.includes(w));
       let s;
       let aSim = null;
       if (c.artist) {
@@ -160,6 +162,7 @@ function scoreTrack(req, track, meta = {}) {
     score: Math.max(0, Math.min(1, score)),
     titleSim: best.titleSim,
     exact,
+    part,
     titleWords: titleToks.length,
     artistSim: best.artistSim,
     reading: best.reading,
