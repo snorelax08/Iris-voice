@@ -285,8 +285,11 @@ async function performTokenRefresh(req, bundle) {
 function reloadSession(req) {
   return new Promise((resolve, reject) => {
     req.session.reload((err) => {
-      if (err) reject(createError('not_logged_in')); // logged out in the meantime
-      else resolve();
+      if (!err) resolve();
+      // express-session's words for "no such session": logged out in the meantime. Anything
+      // else is the database, and telling the person to sign in again would not help.
+      else if (err.message === 'failed to load session') reject(createError('not_logged_in'));
+      else reject(createError('session_store_unavailable', 503));
     });
   });
 }

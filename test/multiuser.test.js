@@ -162,6 +162,9 @@ const check = (ok, label) => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'F
   const limited = await people[2].go('/api/collection', { kind: 'artist', query: 'coldplay' });
   check(limited.status === 429, `Spotify's shared limit is passed on (${limited.status})`);
   check(new Set(searches).size === 1 && searches.length === new Set(searches).size, `and is not asked again at once (${searches.length} calls)`);
+  searches.length = 0;
+  const waiting = await people[3].go('/api/resolve', { query: 'play kesariya by arijit singh' });
+  check(waiting.status === 429 && searches.length === 0, `nor by anybody else until Spotify's wait is over (${searches.length} calls)`);
   searchFailure = null;
 
   log(fails ? `\n${fails} MULTI-USER TEST(S) FAILED` : '\nALL MULTI-USER TESTS PASSED');

@@ -36,6 +36,12 @@ function expiredSession() {
   r = await run(async () => ({ data: { access_token: 'new', expires_in: 3600 } }));
   check(r.token === 'new' && !!r.session.spotifyTokens, 'a normal refresh works');
 
+  // The database drops out just as the hour ends: not a reason to say "signed out".
+  const hiccup = expiredSession();
+  hiccup.reload = (cb) => cb(new Error('Connection terminated unexpectedly'));
+  const err = await getValidAccessToken({ session: hiccup, sessionID: 'db' }).catch((e) => e);
+  check(err.status === 503 && !!hiccup.spotifyTokens, `a database hiccup is not "signed out" (${err.status} ${err.message})`);
+
   // Two requests read the same session; the second asks for a token after the first renewed it.
   const saved = expiredSession();
   let renewals = 0;
