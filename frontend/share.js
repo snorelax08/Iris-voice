@@ -1,9 +1,10 @@
 /**
  * Iris: the picture you share, and the dialog around it. Opened from the menu in stage.js.
  *
- * The picture is the Iris screen set again for a story (9:16) or a post (4:5), in one of three looks:
- * "poster" (eye, name, cover), "player" (the phone screen with its controls) and "eye" (nothing else,
- * so there is room for Instagram's or WhatsApp's own music sticker). It is made on this device and goes nowhere until you share it.
+ * The picture is the Iris screen set again for a story (9:16) or a post (4:5), in one of four looks:
+ * "poster" (eye, name, cover), "player" (with the controls), "screen" (the whole phone screen, with the
+ * icons at the top) and "eye" (nothing else, so there is room for Instagram's or WhatsApp's own music
+ * sticker). It is made on this device and goes nowhere until you share it.
  *
  * Spotify's design rules apply to it too: the whole cover, nothing on top of it, the song and
  * artist as Spotify writes them, and Spotify's logo. "Copy song link" is the link back to the song.
@@ -12,11 +13,11 @@ window.IrisShare = (() => {
   const $ = (id) => document.getElementById(id);
   const FONT = '"Anek Latin", "Anek Devanagari", system-ui, sans-serif';
   const SIDE = 84;
-  // `foot` is the lowest line of words. In a story, Instagram and WhatsApp cover about 250 px at the
-  // top and bottom with their own buttons, so only the eye and the skin go there.
+  // `foot` is the lowest line of words. In a story, the apps put the sender's name over the top 250 px, so
+  // only the eye goes there. Their reply bar is below the picture on phones taller than 16:9, so the words may sit low.
   const FORMATS = {
-    story: { w: 1080, h: 1920, head: 256, foot: 1664, cover: 220, poster: { x: 0.6, y: 650, R: 480 }, player: { x: 0.6, y: 540, R: 400 }, eye: { x: 0.56, y: 800, R: 560 } },
-    post: { w: 1080, h: 1350, head: 128, foot: 1276, cover: 180, poster: { x: 0.6, y: 400, R: 390 }, player: { x: 0.6, y: 345, R: 305 }, eye: { x: 0.56, y: 590, R: 540 } }
+    story: { w: 1080, h: 1920, head: 256, foot: 1810, cover: 220, poster: { x: 0.6, y: 730, R: 525 }, player: { x: 0.6, y: 625, R: 440 }, screen: { x: 0.6, y: 650, R: 400 }, eye: { x: 0.56, y: 800, R: 560 } },
+    post: { w: 1080, h: 1350, head: 128, foot: 1276, cover: 180, poster: { x: 0.6, y: 400, R: 390 }, player: { x: 0.6, y: 345, R: 305 }, screen: { x: 0.6, y: 385, R: 280 }, eye: { x: 0.56, y: 590, R: 540 } }
   };
 
   const loadImage = (src) => new Promise((resolve) => {
@@ -50,12 +51,12 @@ window.IrisShare = (() => {
     return lines;
   }
   // The same idea as fit() in stage.js. Widths are the CSS keywords because Safari's canvas has no fontStretch.
-  function fitTitle(g, text, width, height) {
+  function fitTitle(g, text, width, height, max) {
     const parts = pieces(text);
     let best = null;
     for (const [stretch, pct] of [['expanded', 125], ['semi-expanded', 112.5], ['normal', 100], ['semi-condensed', 87.5], ['condensed', 75]]) {
       let lo = 20;
-      let hi = 230;
+      let hi = max;
       let lines = null;
       for (let i = 0; i < 9; i++) {
         const size = (lo + hi) / 2;
@@ -90,9 +91,44 @@ window.IrisShare = (() => {
     g.lineWidth = Number((svg.match(/stroke-width='([\d.]+)'/) || [0, 1.8])[1]);
     g.lineCap = g.lineJoin = 'round';
     const path = new Path2D((svg.match(/ d='([^']+)'/) || [0, ''])[1]);
+    const shape = (tag, keys) => { // the microphone has a <rect>, the question mark a <circle>
+      const at = (svg.match(new RegExp(`<${tag} [^>]+`)) || [])[0];
+      return at && keys.map((key) => Number(at.match(new RegExp(` ${key}='([\\d.]+)'`))[1]));
+    };
+    const rect = shape('rect', ['x', 'y', 'width', 'height', 'rx']);
+    const circle = shape('circle', ['cx', 'cy', 'r']);
+    if (rect) { if (path.roundRect) path.roundRect(...rect); else path.rect(...rect.slice(0, 4)); }
+    if (circle) { path.moveTo(circle[0] + circle[2], circle[1]); path.arc(...circle, 0, 7); }
     if (!/fill='none'/.test(svg)) g.fill(path);
     g.stroke(path);
     g.restore();
+  }
+
+  // The top of the phone screen: "Ready" under the name, and the five icons. Always "Ready", because
+  // a muted or blocked microphone is nothing to put in a story.
+  function topRow(g, f, css, ink, accent, bg) {
+    const y = f.head - 22;
+    const dot = (x, at, r, color) => { g.fillStyle = color; g.beginPath(); g.arc(x, at, r, 0, 7); g.fill(); };
+    dot(SIDE + 14, f.head + 72, 14, accent);
+    g.fillStyle = ink;
+    g.font = `400 50px ${FONT}`;
+    g.fillText('Ready', SIDE + 52, f.head + 88);
+    const last = f.w - SIDE - 44;
+    ['wave', 'mic', 'fill', 'help'].forEach((name, i) => icon(g, css, name, last - 136 * (4 - i), y, 70, ink));
+    // The menu button: the small iris from stage.css.
+    dot(last, y, 44, accent);
+    g.strokeStyle = bg;
+    g.globalAlpha = 0.45;
+    g.lineWidth = 4;
+    g.beginPath();
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 10) {
+      g.moveTo(last, y);
+      g.lineTo(last + Math.cos(a) * 44, y + Math.sin(a) * 44);
+    }
+    g.stroke();
+    g.globalAlpha = 1;
+    dot(last, y, 17, bg);
+    g.fillStyle = ink;
   }
 
   // Cover, artist and album in one row that ends at `bottom`. Returns where the row starts.
@@ -201,14 +237,15 @@ window.IrisShare = (() => {
     // From the bottom up, then the title in what is left.
     let bottom;
     let top = y + R * 0.9;
-    if (look === 'player') {
+    if (look === 'player' || look === 'screen') {
       name(f.head);
+      if (look === 'screen') topRow(g, f, css, ink, accent, bg);
       bottom = songRow(g, f, song, cover, f.cover - 30, player(g, f, css, logo, ink, accent, bg)) - 34;
       g.globalAlpha = 0.78;
       g.font = `400 48px ${FONT}`;
       g.fillText('Say “Iris”', SIDE, top + 44);
       g.globalAlpha = 1;
-      top += 60;
+      top += 76;
     } else {
       name(f.foot);
       if (logo) g.drawImage(logo, f.w - SIDE - 240, f.foot - 55, 240, 66);
@@ -222,7 +259,7 @@ window.IrisShare = (() => {
       g.globalAlpha = 1;
       bottom -= 72;
     }
-    const t = fitTitle(g, title, f.w - SIDE * 2, bottom - top);
+    const t = fitTitle(g, title, f.w - SIDE * 2, bottom - top, look === 'screen' ? 400 : 230); // tall letters, as on a phone
     if (t) {
       g.font = t.font;
       t.lines.forEach((l, i) => g.fillText(l, SIDE, bottom - t.size * (0.2 + 0.92 * (t.lines.length - 1 - i))));

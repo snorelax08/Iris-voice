@@ -186,9 +186,11 @@ module.exports = async function page(browser, h) {
       };
       const player = await wordsOf('Player');
       check(player.includes('3:35') && player.includes('Imagine Dragons'), `page: the player look has the times and the artist (${player})`);
+      const screen = await wordsOf('Screen');
+      check(screen.includes('Ready') && screen.includes('3:35'), `page: the screen look has the top of the phone screen too (${screen})`);
       check((await wordsOf('Eye'))[0] === 'Iris', 'page: the eye look leaves room for a music sticker');
       await wordsOf('Poster');
-      check(await p.$$eval('.share-looks canvas', (c) => c.every((x) => x.width > 100)), 'page: the three looks are shown small with this song');
+      check(await p.$$eval('.share-looks canvas', (c) => c.every((x) => x.width > 100)), 'page: the four looks are shown small with this song');
       await p.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.__copied = t; } } }); });
       await p.click('#shareName');
       check((await p.evaluate(() => window.__copied)) === 'Believer Imagine Dragons' && (await text(p, '#shareName')) === 'Name copied', 'page: the song name can be copied for the music search');

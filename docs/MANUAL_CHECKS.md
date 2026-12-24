@@ -219,5 +219,5 @@ Needs a phone with Instagram and WhatsApp, on the hosted Iris (sharing needs htt
 | 6 | iPhone: Share picture, Save Image | It is in Photos |
 | 7 | Copy song link, then a Link sticker in the story | The sticker opens the song on Spotify |
 | 8 | Close it and say "Iris, next" | Iris still hears you and the eye is there |
-| 9 | Look "Player", Story | The same time, buttons and colours as on the Iris screen; nothing under Instagram's buttons |
+| 9 | Looks "Player" and "Screen", Story | The same time, buttons and colours as on the Iris screen; the sender's name and the reply bar cover none of it |
 | 10 | Look "Eye", Copy song name, Share picture, Instagram Story, music sticker, paste | The song is found, and its sticker fits under the eye |

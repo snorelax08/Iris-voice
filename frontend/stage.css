@@ -311,7 +311,7 @@ body.ambient.cursor-idle, body.ambient.cursor-idle * { cursor: none !important; 
 /* ------------------------------------------------------------------ share (share.js) */
 .share { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); }
 .share::backdrop { background: color-mix(in srgb, #000 62%, transparent); }
-.share-panel { position: absolute; inset: 0; margin: auto; width: min(760px, calc(100vw - 48px)); height: min(640px, calc(100vh - 32px)); display: grid; grid-template: auto minmax(0, 1fr) / 1fr 280px; gap: 0 40px; padding: 28px; border-radius: 28px; background: var(--bg); box-shadow: 0 0 0 1px var(--line); }
+.share-panel { position: absolute; inset: 0; margin: auto; width: min(800px, calc(100vw - 48px)); height: min(640px, calc(100vh - 32px)); display: grid; grid-template: auto minmax(0, 1fr) / 1fr 320px; gap: 0 40px; padding: 28px; border-radius: 28px; background: var(--bg); box-shadow: 0 0 0 1px var(--line); }
 .share-head { grid-column: 2; display: flex; align-items: center; justify-content: space-between; margin-right: -10px; }
 .share-head h2 { font-size: 28px; font-weight: 700; line-height: 1.2; }
 .share-stage { grid-area: 1 / 1 / 3 / 2; display: grid; place-items: center; min-height: 0; }
@@ -331,10 +331,11 @@ body.ambient.cursor-idle, body.ambient.cursor-idle * { cursor: none !important; 
 .share-music { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; }
 .share-music p { width: 100%; font-size: 16px; line-height: 1.35; color: var(--soft); text-wrap: pretty; }
 .share-music button { min-height: 44px; font-size: 16px; text-decoration: underline; text-underline-offset: 4px; white-space: nowrap; }
-/* The three looks, drawn small with this song. Phones have no room for them: there it is a row of names. */
+/* The four looks, drawn small with this song. Phones have no room for them: there it is a row of names. */
+.share-looks span { padding: 0 8px; }
 .share-looks canvas { display: none; }
 @media (min-width: 760px) and (min-height: 700px) {
-  .share-looks { gap: 14px; margin: 0; padding: 0; border-radius: 0; background: none; align-items: flex-end; }
+  .share-looks { gap: 12px; margin: 0; padding: 0; border-radius: 0; background: none; align-items: flex-end; }
   .share-looks label { flex: 1 1 0; }
   .share-looks canvas { display: block; width: 100%; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); }
   .share-looks input:checked + canvas { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); }
