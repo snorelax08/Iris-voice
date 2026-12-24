@@ -62,7 +62,10 @@ narrow and use more lines. Above 26 letters the eye also gets smaller and moves 
 The last button in the bar is a small iris in the song's colours. Its menu and the shared picture open like
 an eye: from a slit to the whole shape. `IrisEye.still()` draws the eye of the current song at any size, and
 `share.js` sets the words, cover and logos around it. A long name makes the eye smaller, as on the page. In a
-story all words stay out of the top and bottom 250 px, where Instagram and WhatsApp put their own buttons.
+story all words stay out of the top 200 px, where Instagram and WhatsApp put the
+sender's name. Their reply bar sits below the picture on phones taller than 16:9.
+There are four looks: "poster" (eye, name, cover), "player" (with the controls), "screen" (the whole phone
+screen; icons come from `stage.css`, time and buttons from the page) and "eye" (nothing else, so a music sticker fits).
 The picture is ready before you tap Share, because browsers refuse to share long after a tap.
 
 ## Colours

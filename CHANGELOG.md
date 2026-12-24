@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — looks for the shared picture (2026-12-24)
+
+Tested offline with a stand-in Spotify and share sheet only; `docs/MANUAL_CHECKS.md` "Share" needs a real phone.
+
+- Four looks to choose from: "Poster" (as before), "Player" (with the progress bar and buttons), "Screen" (the whole phone screen, with "Ready" and the small icons) and "Eye" (only the eye, with room for a music sticker). Wide screens show each one small with the current song.
+- The words sit lower in a story, so there is no empty strip at the bottom. A reply bar can cover the last line on older, shorter phones (16:9).
+- "Copy song name" for the music search in Instagram or WhatsApp. Iris can't put the sound into the picture itself: Spotify doesn't allow its music in other videos or pictures.
+
 ## Unreleased — player lost after a pause (2026-12-24)
 
 From a real iPhone log: paused, 11 minutes away, then "Device not found" (404) for every play until a reload. Tested with a fake Spotify that behaves like the log; the real one is in `docs/MANUAL_CHECKS.md` "iPhone", row 7.
