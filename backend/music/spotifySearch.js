@@ -15,6 +15,10 @@ const CACHE_TTL_MS = 10 * 60 * 1000;
 const CACHE_MAX = 300;
 const cache = new Map();
 
+// Spotify's limit covers everybody who uses this Iris, and one song request makes several
+// searches. Until the wait it asked for is over, nobody's search goes out.
+let blockedUntil = 0;
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function cacheGet(key) {
@@ -62,6 +66,10 @@ async function searchSpotify(
 
   if (cached) return cached;
 
+  if (Date.now() < blockedUntil) {
+    throw Object.assign(new Error('spotify_search_failed:429 (waiting)'), { status: 429 });
+  }
+
   try {
     const res = await axios.get(SEARCH_URL, {
       params: {
@@ -86,15 +94,18 @@ async function searchSpotify(
   } catch (err) {
     const status = err.response && err.response.status;
 
+    const retryAfter = parseInt(
+      ((err.response || {}).headers || {})['retry-after'] || '1',
+      10
+    );
+
+    // A longer wait means the shared quota is used up; asking again only prolongs it.
+    if (status === 429 && retryAfter > 2) blockedUntil = Date.now() + retryAfter * 1000;
+
     if (
       retries > 0 &&
-      (status === 429 || (status >= 500 && status < 600))
+      ((status === 429 && retryAfter <= 2) || (status >= 500 && status < 600))
     ) {
-      const retryAfter = parseInt(
-        (err.response.headers || {})['retry-after'] || '1',
-        10
-      );
-
       await sleep(Math.min(2000, Math.max(250, retryAfter * 1000)));
 
       return searchSpotify(query, type, getToken, {

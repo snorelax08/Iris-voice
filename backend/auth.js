@@ -24,6 +24,14 @@ const encryptionKey = Buffer.from(encryptionKeyHex, 'hex');
 // Avoid simultaneous refresh requests for the same browser session.
 const refreshPromises = new Map();
 
+// Usage statistics tell people apart by this code: the same person has the same one on every
+// device, and it can't be turned back into their Spotify account.
+function statisticsCode(req) {
+  const id = req.session && req.session.spotifyTokens && req.session.spotifyUserId;
+  if (!id) return undefined;
+  return crypto.createHmac('sha256', encryptionKey).update(`statistics:${id}`).digest('hex').slice(0, 16);
+}
+
 function createError(message, status = 401) {
   const error = new Error(message);
   error.status = status;
@@ -149,7 +157,10 @@ router.get('/login', async (req, res) => {
         client_id: clientId,
         scope,
         redirect_uri: redirectUri,
-        state
+        state,
+        // Without this Spotify silently signs the browser's last account back in, so a
+        // second person on a shared computer could never switch to their own.
+        show_dialog: true
       });
 
     res.redirect(authorizeUrl);
@@ -196,6 +207,11 @@ router.get('/callback', async (req, res) => {
     const profile = await axios.get('https://api.spotify.com/v1/me', {
       headers: { Authorization: `Bearer ${access_token}` },
       timeout: 5000
+    }).catch((err) => {
+      // Spotify lets anyone finish signing in, then refuses people who were not added
+      // under User Management in the Dashboard. Say that instead of "try again".
+      if (err.response && err.response.status === 403) err.notInvited = true;
+      throw err;
     });
 
     // Regenerate the session ID after successful authentication.
@@ -222,7 +238,7 @@ router.get('/callback', async (req, res) => {
       err.response ? `Spotify returned ${err.response.status}` : err.message
     );
 
-    res.redirect('/?error=invalid_token');
+    res.redirect(err.notInvited ? '/?error=not_invited' : '/?error=invalid_token');
   }
 });
 
@@ -253,9 +269,11 @@ async function performTokenRefresh(req, bundle) {
       err.response ? `Spotify returned ${err.response.status}` : err.message
     );
 
-    // 400 = Spotify no longer accepts this sign-in (access revoked). Forget it, so a reload
-    // shows Connect Spotify; before, the app stayed "signed in" with no way to connect again.
-    if (err.response && err.response.status === 400) {
+    // invalid_grant = Spotify no longer accepts this sign-in (access revoked, or 180 days old).
+    // Forget it, so a reload shows Connect Spotify; before, the app stayed "signed in" with no
+    // way to connect again. Other 400s (a wrong client secret) are the server's fault: keep it.
+    if (err.response && err.response.status === 400 &&
+        (err.response.data || {}).error === 'invalid_grant') {
       delete req.session.spotifyTokens;
       await saveSession(req).catch(() => {});
     }
@@ -264,14 +282,42 @@ async function performTokenRefresh(req, bundle) {
   }
 }
 
-async function refreshAccessToken(req, bundle) {
+function reloadSession(req) {
+  return new Promise((resolve, reject) => {
+    req.session.reload((err) => {
+      if (!err) resolve();
+      // express-session's words for "no such session": logged out in the meantime. Anything
+      // else is the database, and telling the person to sign in again would not help.
+      else if (err.message === 'failed to load session') reject(createError('not_logged_in'));
+      else reject(createError('session_store_unavailable', 503));
+    });
+  });
+}
+
+// Read the session again first: another request may have renewed it since this one started,
+// and Spotify can refuse the old refresh token, which would sign the person out.
+async function renewSession(req) {
+  await reloadSession(req);
+  if (!req.session.spotifyTokens) throw createError('not_logged_in');
+
+  let bundle = decryptTokenBundle(req.session.spotifyTokens);
+  if (!isExpired(bundle)) return bundle;
+
+  bundle = await performTokenRefresh(req, bundle);
+  req.session.spotifyTokens = encryptTokenBundle(bundle);
+  req.session.lastRefreshedAt = Date.now();
+  await saveSession(req); // before the next request may renew
+  return bundle;
+}
+
+async function refreshAccessToken(req) {
   const sessionId = req.sessionID;
 
   if (refreshPromises.has(sessionId)) {
     return refreshPromises.get(sessionId);
   }
 
-  const refreshPromise = performTokenRefresh(req, bundle);
+  const refreshPromise = renewSession(req);
   refreshPromises.set(sessionId, refreshPromise);
 
   try {
@@ -281,6 +327,10 @@ async function refreshAccessToken(req, bundle) {
       refreshPromises.delete(sessionId);
     }
   }
+}
+
+function isExpired(bundle) {
+  return Date.now() > bundle.expires_at - 60 * 1000;
 }
 
 // Single source of truth for getting a usable access token.
@@ -295,14 +345,7 @@ async function getValidAccessToken(req) {
     throw createError('not_logged_in');
   }
 
-  if (Date.now() > bundle.expires_at - 60 * 1000) {
-    bundle = await refreshAccessToken(req, bundle);
-
-    req.session.spotifyTokens = encryptTokenBundle(bundle);
-    req.session.lastRefreshedAt = Date.now();
-
-    await saveSession(req);
-  }
+  if (isExpired(bundle)) bundle = await refreshAccessToken(req);
 
   return bundle.access_token;
 }
@@ -320,7 +363,8 @@ router.get('/token', async (req, res) => {
 // Each browser sees only its own login status.
 router.get('/status', (req, res) => {
   res.json({
-    logged_in: !!(req.session && req.session.spotifyTokens)
+    logged_in: !!(req.session && req.session.spotifyTokens),
+    user: statisticsCode(req)
   });
 });
 
