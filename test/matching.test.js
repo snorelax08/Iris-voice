@@ -34,6 +34,8 @@ const CATALOG = [
   T('Que Sería', 'Anuel AA', 95),
   T('Kesariya Dance Mix', ['Pritam', 'Arijit Singh'], 45),
   T('Believer', 'Imagine Dragons', 88, 'Evolve'),
+  T('Bolívar Predestinado', 'Raúl Fuentes', 20),
+  T('Beli', 'Someone', 90),
   T('Believer (Kaskade Remix)', ['Imagine Dragons', 'Kaskade'], 40),
   T('Shape of You', 'Ed Sheeran', 90, '÷'),
   T('Shape of You (Acoustic)', 'Ed Sheeran', 40),
@@ -65,6 +67,7 @@ const hay = (t) => phon(`${t.name} ${t.artists.map((a) => a.name).join(' ')}`);
 // Crude Spotify stand-in: field filters are substring filters; free text ranks by
 // word hits, then popularity. Returns at most 10 like the real endpoint.
 async function mockSearch(q) {
+  q = q.replace(/\bbilivar\b/, 'bilivar bolivar'); // Spotify's own spelling tolerance (real log, 2026-12-24)
   const field = q.match(/^track:"([^"]*)" artist:"([^"]*)"$/);
   let items;
   if (field) {
@@ -117,6 +120,12 @@ const cases = [
   // Real voice 2026-12-23: Hindi and English recognition side by side.
   ['kesariya', { play: 'Kesariya (From "Brahmastra")' }, { alternatives: ['que seria'] }],
   ['bilivar', { play: 'Believer' }, { alternatives: ['believer'] }],
+  // Real log 2026-12-24 (laptop): "Bolívar Predestinado" was close enough to play for "bilivar" alone.
+  ['bilivar', { play: 'Believer', artist: 'Imagine Dragons' }, { alternatives: ['believer', 'beli'] }],
+  ['bilivar by imagine dragons', { play: 'Believer' }, { alternatives: ['believer by imagine dragons'] }],
+  ['bolivar predestinado', { play: 'Bolívar Predestinado' }, { alternatives: ['believer'] }],
+  ['kesaria', { play: 'Kesariya (From "Brahmastra")' }, { alternatives: ['que seria'] }],
+  ['tum hi', { play: 'Tum Hi Ho' }, { alternatives: ['que seria'] }],
   // Real log 2026-12-24 (iPhone): "Mr. Rager" written the way it sounds in India.
   ['mr raju', { play: 'Mr. Rager', artist: 'Kid Cudi' }],
   ['mr rager by kakkodi', { play: 'Mr. Rager', artist: 'Kid Cudi' }],
