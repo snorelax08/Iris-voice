@@ -191,6 +191,21 @@ Needs Chrome 139+, a microphone, speakers and Spotify Premium. Not run yet.
 | 5 | "Iris, play Kesariya", "Iris, gaana roko", "Iris, play Tum Hi Ho" | The right song or a pause. Debug info may say "Online recognition heard ..." |
 | 6 | Talk normally for five minutes with music on, say "Irish" once | Iris runs no command |
 
+## Several people (2026-12-24)
+
+Needs a second Spotify Premium account and a second device. Not run yet.
+
+| # | Do this | Expect |
+|---|---|---|
+| 1 | A friend who is not under User Management signs in | "This Spotify account isn't on the guest list yet" |
+| 2 | Add them in the Spotify Dashboard, they sign in again | Iris opens and plays on their device |
+| 3 | You and the friend play different songs at the same time | Each device plays its own song; "next" and "pause" change only one's own |
+| 4 | Both say "Iris, play my <name> playlist" | Each gets their own playlist |
+| 5 | The friend logs out | Your music goes on |
+| 6 | Both keep Iris open for more than an hour, then ask for a song | Both still work without signing in again |
+| 7 | On one computer: log out, Connect Spotify | Spotify shows the account and offers to use another one |
+| 8 | Look at Persons in PostHog | One entry per person, with a code instead of a name |
+
 ## iPhone (2026-12-24)
 
 Needs an iPhone and Spotify Premium. Close Iris on every other device first: each open Iris hears you and plays. Not run yet.

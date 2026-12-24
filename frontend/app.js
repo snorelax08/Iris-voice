@@ -26,11 +26,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (authError) {
     analytics.capture("spotify_auth_failed", {
-      error_code: authError === "access_denied" ? "access_denied" : "oauth_failed"
+      error_code: ["access_denied", "not_invited"].includes(authError) ? authError : "oauth_failed"
     });
 
     // A failed sign-in used to return to the start page without a word.
-    window.dispatchEvent(new CustomEvent('iris:login-failed', { detail: { cancelled: authError === 'access_denied' } }));
+    window.dispatchEvent(new CustomEvent('iris:login-failed', { detail: { cancelled: authError === 'access_denied', notInvited: authError === 'not_invited' } }));
   }
 
   if (authParams.has("logged_in") || authParams.has("error")) {
@@ -143,6 +143,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (attempt > 0) serverUi('up');
 
       if (data.logged_in) {
+        if (data.user && analytics.identify) analytics.identify(data.user);
         loginBtn.classList.add('hidden');
         appDiv.classList.remove('hidden');
         setupPlayer();
@@ -454,8 +455,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // The server lost the Spotify sign-in (restart, or access revoked): "try again" can't help.
   const SIGNED_OUT = "You're signed out of Spotify. Reload the page and connect again.";
+  // One Spotify limit covers everybody who uses this Iris.
+  const BUSY = 'Spotify is getting too many requests from Iris. Try again in a while.';
   function httpError(name, res) {
-    return Object.assign(new Error(`${name} returned ${res.status}`), { signedOut: res.status === 401 });
+    const say = res.status === 401 ? SIGNED_OUT : res.status === 429 ? BUSY : '';
+    return Object.assign(new Error(`${name} returned ${res.status}`), { say });
   }
 
   async function resolveAndPlay(query, alternatives, implicit, seq, commandId, fromLlm) {
@@ -497,7 +501,7 @@ document.addEventListener('DOMContentLoaded', () => {
       dlog(`Song lookup failed: ${err.message}`, 'error');
 
       if (seq !== commandSeq) return; // a newer command is on screen; don't replace it with this error
-      if (err.signedOut) { askUser(SIGNED_OUT, seq); return; }
+      if (err.say) { askUser(err.say, seq); return; }
       nowPlayingEl.textContent = 'Search failed — try again';
 
       resolvedUi({
@@ -624,7 +628,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (err) {
       dlog(`${request.kind} lookup failed: ${err.message}`, 'error');
       if (seq !== commandSeq) return; // a newer command is on screen; don't replace it with this error
-      if (err.signedOut) { askUser(SIGNED_OUT, seq); return; }
+      if (err.say) { askUser(err.say, seq); return; }
       nowPlayingEl.textContent = 'Search failed — try again';
       resolvedUi({ action: 'error', message: 'Search failed — try again' });
       return;
@@ -681,7 +685,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (err) {
       dlog(`Discovery failed: ${err.message}`, 'error');
       if (seq !== commandSeq) return; // a newer command is on screen; don't replace it with this error
-      if (err.signedOut) { askUser(SIGNED_OUT, seq); return; }
+      if (err.say) { askUser(err.say, seq); return; }
       nowPlayingEl.textContent = 'Search failed — try again';
       resolvedUi({ action: 'error', message: 'Search failed — try again' });
       return;

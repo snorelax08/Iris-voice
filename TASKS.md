@@ -19,6 +19,11 @@
 - [ ] `docs/MANUAL_CHECKS.md` "Wide awake" on a real account, microphone and graphics card
 - [ ] Next: wake-word optimization
 
+## Several people (2026-12-24)
+
+- [x] Sign-ins, renewal, statistics and limits for several people at once (code + offline tests)
+- [ ] `docs/MANUAL_CHECKS.md` "Several people" with a second real account
+
 ## AI integration (plan: rules first + optional free LLM fallback)
 
 ### Done

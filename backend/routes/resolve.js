@@ -20,6 +20,9 @@ router.use(['/resolve', '/collection', '/discover'], (req, res, next) => {
   res.status(401).json({ error: 'not_logged_in' });
 });
 
+// 429 = Spotify's limit, which everybody who uses this Iris shares: the app says to wait.
+const statusFor = (err) => ([401, 429].includes(err.status) ? err.status : 502);
+
 router.post('/resolve', async (req, res) => {
   const body = req.body || {};
   const query = typeof body.query === 'string' ? body.query.slice(0, 200) : '';
@@ -75,7 +78,7 @@ router.post('/resolve', async (req, res) => {
 
     res.json(result);
   } catch (err) {
-    const status = err.status === 401 ? 401 : 502;
+    const status = statusFor(err);
     console.error('[Iris:resolve] failed:', err.message);
     res.status(status).json({ error: err.message });
   }
@@ -117,7 +120,7 @@ router.post('/collection', async (req, res) => {
     );
     res.json(result);
   } catch (err) {
-    const status = err.status === 401 ? 401 : 502;
+    const status = statusFor(err);
     console.error('[Iris:collection] failed:', err.message);
     res.status(status).json({ error: err.message });
   }
@@ -148,7 +151,7 @@ router.post('/discover', async (req, res) => {
     );
     res.json(result);
   } catch (err) {
-    const status = err.status === 401 ? 401 : 502;
+    const status = statusFor(err);
     console.error('[Iris:discover] failed:', err.message);
     res.status(status).json({ error: err.message });
   }

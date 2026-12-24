@@ -326,6 +326,7 @@
       try {
         const res = await fetch('/auth/logout', { method: 'POST' });
         if (!res.ok) throw new Error(`/auth/logout returned ${res.status}`);
+        if (window.IrisAnalytics && window.IrisAnalytics.reset) window.IrisAnalytics.reset(); // the next person here is someone else
         window.location.assign('/');
       } catch (err) {
         warn('logout', err);
@@ -461,8 +462,9 @@
   });
 
   // ------------------------------------------------------------ Spotify sign-in failed (app.js)
-  on('iris:login-failed', ({ cancelled }) => setNote('login', cancelled
+  on('iris:login-failed', ({ cancelled, notInvited }) => setNote('login', cancelled
     ? 'Spotify sign-in was cancelled.'
+    : notInvited ? 'This Spotify account isn’t on the guest list yet. Ask the person who runs this Iris to add your Spotify email.'
     : 'Spotify sign-in didn’t finish. Please try Connect Spotify again.', 'error', 8));
 
   // ------------------------------------------------------------ autoplay blocked

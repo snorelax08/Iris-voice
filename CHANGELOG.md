@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — several people (2026-12-24)
+
+Checked with a pretend Spotify, in memory and on a real Postgres. Not tried yet with two real accounts.
+
+- A friend who was not added in the Spotify Dashboard is told that, instead of "try again".
+- Two requests around the hourly token renewal could sign a person out: the later one used a refresh token Spotify had already replaced. It now uses the renewed sign-in.
+- A wrong client ID or secret on the server no longer signs people out as their tokens run out.
+- Signing in shows whose Spotify account it is, so people can switch accounts on a shared computer. It costs one more click.
+- Everybody shares one Spotify request limit. When it is used up, Iris says so and sends no more searches, for anybody, until the wait Spotify asked for is over.
+- A short database failure during the hourly renewal no longer says you are signed out.
+- Usage statistics are kept apart per person with a code made from the Spotify account, the same on all their devices. No name, email or Spotify id is sent, nor what was said or played. Logging out resets it.
+- axios, minimatch and semver updated for known security issues.
+- New `test/multiuser.test.js` in `npm test`.
+
 ## Unreleased — "Believer" played as "Bolívar" (2026-12-24)
 
 From a real laptop log: on-device recognition heard "play believer", the online one "play bilivar", and Iris played "Bolívar Predestinado". Tested with a stand-in Spotify search only.
