@@ -93,7 +93,7 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = palette.bg;
     Eye.paint(palette, seed);
-    if (window.IrisShare) window.IrisShare.refresh(); // every song change ends here
+    if (window.IrisShare) window.IrisShare.refresh();
   }
   paint(REST);
 
@@ -314,9 +314,8 @@
     const wrap = $('menuBtn').parentElement;
     const isOpen = () => !$('menu').hidden;
     $('menuBtn').addEventListener('click', () => setMenu(!isOpen()));
-    document.addEventListener('pointerdown', (e) => { if (isOpen() && !wrap.contains(e.target)) setMenu(false); });
+    $('menuShade').addEventListener('click', () => setMenu(false)); // takes the tap, or closing the menu would also tap the eye
     wrap.addEventListener('focusout', (e) => { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) setMenu(false); });
-    wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) { setMenu(false); $('menuBtn').focus(); } });
     $('shareBtn').addEventListener('click', () => { setMenu(false); window.IrisShare.open(() => S.song); });
   });
   feature('logout', () => {
@@ -513,6 +512,7 @@
     $('dockAlbum').textContent = album;
     $('spotifyLink').href = url || 'https://open.spotify.com/';
     if (!art) paint(REST);
+    else if (window.IrisShare) window.IrisShare.refresh(); // paint() can come later, when the cover is slow
   }
   // Every song has its own iris: the same song always gets the same one.
   const seedOf = (track) => 1 + [...`${track.name}${track.uri}`].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 97, 7);
@@ -860,7 +860,8 @@
   document.addEventListener('keydown', (e) => {
     try {
       if (e.key !== 'Escape') return;
-      if (body.classList.contains('ambient')) setAmbient(false);
+      if (!$('menu').hidden) { setMenu(false); $('menuBtn').focus(); }
+      else if (body.classList.contains('ambient')) setAmbient(false);
       else if ($('diag') && $('diag').classList.contains('open')) setDrawer(false);
     } catch (err) { warn('esc', err); }
   });
