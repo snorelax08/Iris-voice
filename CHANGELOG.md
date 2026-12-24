@@ -14,6 +14,24 @@ Checked with a pretend Spotify, in memory and on a real Postgres. Not tried yet 
 - axios, minimatch and semver updated for known security issues.
 - New `test/multiuser.test.js` in `npm test`.
 
+## Unreleased — "Believer" played as "Bolívar" (2026-12-24)
+
+From a real laptop log: on-device recognition heard "play believer", the online one "play bilivar", and Iris played "Bolívar Predestinado". Tested with a stand-in Spotify search only.
+
+- The online spelling still counts first, because it gets Hindi titles right. When it finds only a loose match, a song with exactly the title that another hearing has now wins, if it scores clearly higher.
+- The hearings are tried one by one, on-device first, so a lower guess ("play beli") doesn't tie with "Believer".
+- Part of a title heard right ("blinding" for "Blinding Lights") is not a loose match, and an artist you name holds for every hearing (both from the code review).
+
+## Unreleased — the new player was lost too (2026-12-24)
+
+From a real iPhone log on the hosted Iris (Safari, about 8 minutes after a song): Iris made a new player, it said "ready", and Spotify answered "Device not found" (404) for every play on it. Tested with a fake Spotify that now fails the same way; the real one is in `docs/MANUAL_CHECKS.md` "iPhone", row 7.
+
+- All players of a page talk through one hidden Spotify frame, so the new player sat in the frame that Spotify had already dropped. Iris now loads Spotify's player script anew, which makes a new frame, as a reload of the page would.
+- Iris uses the new player only once it is in Spotify's own list of devices. "Ready" alone is no longer enough.
+- If Spotify doesn't know the new player either, Iris says to reload the page instead of "Try again?". The next command still tries again by itself.
+- Debug info shows the old and the new device id.
+- Code review of this change, fixed with fakes only: a pause while the new player is being made wins at once and is not undone by an older "resume"; no answer from Spotify no longer counts as "known"; one passing 404 does not cost the new player; a player that Iris gives up on is removed from the page.
+
 ## Unreleased — looks for the shared picture (2026-12-24)
 
 Tested offline with a stand-in Spotify and share sheet only; `docs/MANUAL_CHECKS.md` "Share" needs a real phone.

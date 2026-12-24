@@ -45,7 +45,7 @@ const SpotifyController = (() => {
   let deviceActivated = false;
   let reviving = null;       // a replacement of the player under way
   let transferring = null;
-  let stranded = false;      // even a new player didn't get ready: only a reload helps
+  let stranded = false;      // no player that Spotify knows, not even a new one; the next command tries again
   let activated = null;      // the player that has had its tap (autoplay rules)
   let needsTap = false;      // the browser blocked the sound
   let wanted = 0;            // counts plays and pauses: a play that had to wait checks it is still the newest
@@ -138,7 +138,6 @@ const SpotifyController = (() => {
       if (mine !== player) return; // replaced meanwhile
       deviceId = device_id;
       deviceActivated = false;
-      stranded = false;
       log(`Iris Web Player ready (device ${device_id})`);
 
       // Report the device id to the backend purely for the /auth/debug panel.
@@ -303,48 +302,91 @@ const SpotifyController = (() => {
   }
 
   // Spotify said it does not know this device (404): the phone had put the page to sleep, and Spotify
-  // dropped the player. connect() on it again changes nothing: no "ready" event, the same dead device
-  // id, 404 for every play (real log, 2026-12-24). So build a new player, which gets a new device.
-  // -> true when it is ready. Callers at the same time share one attempt.
+  // dropped the player. connect() on it again changes nothing. Nor did a new Spotify.Player alone: all
+  // players of a page talk through one hidden Spotify frame, made when the SDK script runs. In the old
+  // frame the new player said "ready" and got 404 for every play (iPhone log, 2026-12-24, 10:06 PM).
+  // So load the SDK anew, which makes a new frame, as a reload of the page would.
+  // -> true when there is a player that Spotify knows. Callers at the same time share one attempt.
   function reviveDevice() {
     if (!reviving) reviving = replacePlayer().finally(() => { reviving = null; });
     return reviving;
   }
 
   async function replacePlayer() {
-    if (!player) return false;
-    log('Spotify lost the Iris player — making a new one', 'warn');
-    const old = player;
+    if (!player && !stranded) return false;
+    const oldId = deviceId;
+    log(`Spotify lost the Iris player (device ${oldId}) — making a new one`, 'warn');
     player = null; // its late events and answers no longer count
+    removeFrame();
     deviceId = null;
     deviceActivated = false;
     needsTap = false;
     lost = lastSong;
     if (lost) lost.playing = false;
-    try { old.disconnect(); } catch (err) { /* it is gone anyway */ }
-    makePlayer();
     // The page still shows the old player's last word; a player that died while playing sent no pause.
     if (lastState && !lastState.paused && onStateChangeCallback) {
       lastState = { ...lastState, paused: true, position: lost.position };
       onStateChangeCallback(lastState);
     }
-    for (let i = 0; i < 100 && !deviceId; i++) await sleep(100);
-    stranded = !deviceId;
-    if (stranded) log('The new player did not get ready — the page needs a reload', 'error');
+    stranded = !(await newFrame() && await newPlayerKnown());
+    if (stranded) {
+      log('Spotify does not know the new player either — the page needs a reload', 'error');
+      removeFrame(); // or this one could still turn up in Spotify and play where Iris can't stop it
+      player = null;
+      deviceId = null;
+    }
     return !stranded;
   }
 
-  // -> true only when Spotify's own list of devices lacks this one
-  async function deviceGone() {
+  // Ends its player too: the sound and the connection to Spotify live in there.
+  function removeFrame() {
+    document.querySelectorAll('iframe[src*="sdk.scdn.co"]').forEach((f) => f.remove());
+  }
+
+  // Loads the SDK script once more. -> true when it is ready to make players
+  async function newFrame() {
+    try {
+      await getToken(); // the new player asks for one; a sleeping server can take a minute to give it
+    } catch (err) {
+      log(`No Spotify token for a new player: ${err.message}`, 'error');
+      return false;
+    }
+    const old = document.querySelector('script[src*="sdk.scdn.co"]');
+    const script = document.createElement('script');
+    script.src = old.src;
+    const loaded = new Promise((resolve) => {
+      window.onSpotifyWebPlaybackSDKReady = () => resolve(true);
+      script.onerror = () => resolve(false);
+      setTimeout(resolve, 10000, false);
+    });
+    old.replaceWith(script);
+    return loaded;
+  }
+
+  // "ready" is the SDK's word only, so ask Spotify too.
+  async function newPlayerKnown() {
+    makePlayer();
+    for (let i = 0; i < 100 && !deviceId; i++) await sleep(100);
     if (!deviceId) return false;
+    for (let i = 0; i < 6; i++) { // it can take Spotify a moment
+      if (await deviceListed()) return true;
+      await sleep(700);
+    }
+    return false;
+  }
+
+  // Is this device in Spotify's own list? -> true, false, or null when Spotify gave no list
+  async function deviceListed() {
+    if (!deviceId) return null;
     try {
       const res = await apiRequest('https://api.spotify.com/v1/me/player/devices');
       const { devices } = await res.json();
-      return Array.isArray(devices) && !devices.some((d) => d.id === deviceId);
+      return Array.isArray(devices) ? devices.some((d) => d.id === deviceId) : null;
     } catch (err) {
-      return false; // can't tell
+      return null;
     }
   }
+  const deviceGone = async () => (await deviceListed()) === false;
 
   // Back after a while: find out now, not at the next command, which would have to wait for it.
   let hiddenAt = 0;
@@ -378,8 +420,9 @@ const SpotifyController = (() => {
   async function playLost() {
     const song = lost;
     const mine = ++wanted;
-    await ensureActiveDevice(); // Spotify can need a moment to know the new player
+    await ensureActiveDevice();
     if (mine !== wanted) return null;
+    if (!deviceId) return false;
     const send = (body) => apiRequest(`https://api.spotify.com/v1/me/player/play?device_id=${deviceId}`, {
       method: 'PUT',
       body: JSON.stringify({ ...body, position_ms: song.position })
@@ -387,8 +430,9 @@ const SpotifyController = (() => {
     const inQueue = queue && [song.uri, song.asked].find((u) => queue.includes(u));
     const body = inQueue ? { uris: queue, offset: { uri: inQueue } }
       : song.context ? { context_uri: song.context, offset: { uri: song.uri } } : { uris: [song.uri] };
-    let res = await send(body);
-    if (isLost(res)) { await sleep(700); res = await send(body); }
+    let res = await sendPlay(() => send(body), mine);
+    if (!res) return null;
+    if (!deviceId) return false; // no new player either
     if (!res.ok && song.context) res = await send({ uris: [song.uri] }); // an artist takes no offset
     log(res.ok ? `Resumed ${song.uri} on the new player` : `Resume on the new player failed (status ${res.status})`, res.ok ? 'info' : 'error');
     if (res.ok) lost = null;
@@ -547,6 +591,8 @@ const SpotifyController = (() => {
   async function pause() {
     wanted++;
     needsTap = false;
+    if (reviving) return null; // nothing plays yet, and what waits for the new player now won't
+    if (stranded) return false; // a pause is no reason to make a player
     if (player) {
       try {
         await player.pause();
@@ -573,7 +619,10 @@ const SpotifyController = (() => {
   }
 
   async function resume() {
-    if (reviving) await reviving;
+    const before = wanted;
+    const ready = !(reviving || stranded) || (await reviveDevice());
+    if (before !== wanted) return null; // a pause or a song came meanwhile
+    if (!ready) return false;
     if (lost && deviceId) return playLost();
     if (player) {
       try {
@@ -727,9 +776,12 @@ const SpotifyController = (() => {
   // and say "done" only when it matches; idempotent actions get one retry.
   async function readState() {
     if (!player) return null;
-    const [state, v] = await Promise.all([
-      player.getCurrentState ? player.getCurrentState().catch(() => null) : Promise.resolve(null),
-      player.getVolume().catch(() => null)
+    const [state, v] = await Promise.race([
+      Promise.all([
+        player.getCurrentState ? player.getCurrentState().catch(() => null) : Promise.resolve(null),
+        player.getVolume().catch(() => null)
+      ]),
+      sleep(1500).then(() => []) // a player whose frame is gone never answers
     ]);
     return { state: state || null, volume: typeof v === 'number' ? Math.round(v * 100) : null };
   }
@@ -751,7 +803,7 @@ const SpotifyController = (() => {
     const a = ACTIONS[kind];
     if (!a) throw new Error(`unknown control: ${kind}`);
     const V = window.IrisVerify;
-    if (!V || !player) {
+    if (!V || (!player && !stranded)) {
       const ok = (await a.run(arg)) !== false;
       log(`Unverified: ${kind} (no player state to check)`, 'warn');
       return { ok, verified: null };
@@ -759,14 +811,17 @@ const SpotifyController = (() => {
     const before = await readState();
     const check = V.expectation(kind, arg, before && before.state);
     const attempt = async () => {
-      if ((await a.run(arg)) === false) return { ok: false, verified: false };
+      const done = await a.run(arg);
+      if (done === null) return { ok: true, verified: null }; // something newer took over
+      if (done === false) return { ok: false, verified: false };
       return { ok: true, verified: await V.waitFor(check, readState, { timeoutMs: a.timeoutMs || 2000 }) };
     };
     let r = await attempt();
-    if (!r.verified && a.retry) {
+    if (r.verified === false && a.retry && !stranded) { // stranded: it has just tried everything
       log(`Spotify hasn't confirmed ${kind} yet — retrying once`, 'warn');
       r = await attempt();
     }
+    if (r.verified === null) return r;
     log(r.verified ? `Verified: ${kind}` : `Unverified: ${kind} (Spotify state doesn't match)`, r.verified ? 'info' : 'warn');
     return r;
   }
@@ -782,7 +837,8 @@ const SpotifyController = (() => {
     if (asked !== wanted) return null; // paused, or another song asked for
     if (!ok && again) {
       // "Spotify accepted Mr. Rager, but it isn't playing yet" on an iPhone (real log, 2026-12-24).
-      const { state } = await readState();
+      const now = await readState();
+      const state = now && now.state;
       const t = state && state.track_window && state.track_window.current_track;
       log(`Not playing yet (player shows ${t ? `${t.name}${state.paused ? ', paused' : ''}` : 'nothing'}) — asking Spotify once more`, 'warn');
       deviceActivated = false; // so that playing first makes this player the active one again
