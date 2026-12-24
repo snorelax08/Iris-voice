@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — player lost after a pause (2026-12-24)
+
+From a real iPhone log: paused, 11 minutes away, then "Device not found" (404) for every play until a reload. Tested with a fake Spotify that behaves like the log; the real one is in `docs/MANUAL_CHECKS.md` "iPhone", row 7.
+
+- Spotify drops the player while the phone has the page asleep, and connecting the same player again, as the last release did, changes nothing. Iris now makes a new player and sends the song to that one.
+- Back after 20 s or more with the music paused, Iris checks whether Spotify still knows the player and replaces it before you ask for anything.
+- "Resume" after that goes on with the same song from where it was.
+- If even a new player doesn't get ready within 10 s, Iris says to reload the page.
+- A new player may need one tap before the phone allows sound. That tap also starts the waiting song.
+- Code review of this change, fixed with fakes only: only "Device not found" replaces the player, not any 404; coming back to the page doesn't take music from another device; a pause or a newer song wins over one still waiting for the new player; the Play button and the Space key recover like "resume"; the new player keeps the volume; the page no longer shows "playing" for a player that is gone.
+- Known gap: "next" and "previous" need a song playing first after the player was replaced.
+
 ## Unreleased — share menu (2026-12-24)
 
 Tested offline with a stand-in Spotify and share sheet only; `docs/MANUAL_CHECKS.md` "Share" needs a real phone.

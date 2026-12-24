@@ -45,11 +45,20 @@
 
   // ---------------- fake Spotify Web Playback SDK (served in place of sdk.scdn.co)
   const CATALOG = (window.__catalog = {});
+  let made = 0;
+  window.__dead = []; // device ids that Spotify no longer knows
   class Player {
-    constructor(opts) { this.opts = opts; this.l = {}; this.vol = opts.volume || 0.7; this.calls = []; this.state = null; window.__player = this; }
+    constructor(opts) { this.opts = opts; this.l = {}; this.vol = opts.volume || 0.7; this.calls = []; this.state = null; this.id = made++ ? `fake-device-${made}` : 'fake-device'; window.__player = this; }
     addListener(n, f) { (this.l[n] = this.l[n] || []).push(f); return true; }
     _fire(n, d) { (this.l[n] || []).forEach((f) => f(d)); }
-    connect() { this.calls.push('connect'); setTimeout(() => this._fire('ready', { device_id: 'fake-device' }), 30); return Promise.resolve(true); }
+    // Connecting again does nothing, also when Spotify has dropped the device (real log, 2026-12-24).
+    connect() {
+      this.calls.push('connect');
+      if (!this.on && !window.__noNewPlayer) setTimeout(() => this._fire('ready', { device_id: this.id }), 30);
+      this.on = true;
+      return Promise.resolve(true);
+    }
+    disconnect() { this.calls.push('disconnect'); }
     _emit() { this._fire('player_state_changed', JSON.parse(JSON.stringify(this.state))); }
     _set(patch) { if (!this.state) return; Object.assign(this.state, patch); this._emit(); }
     pause() { this.calls.push('pause'); if (!window.__stuck) this._set({ paused: true }); return Promise.resolve(); }
@@ -91,6 +100,13 @@
     const u = String(url);
     if (u.startsWith('https://api.spotify.com/')) {
       window.__api.push(`${opts.method || 'GET'} ${u.replace('https://api.spotify.com/v1', '')}`);
+      if (u.endsWith('/me/player/devices')) {
+        const id = window.__player && window.__player.id;
+        return Promise.resolve(new Response(JSON.stringify({ devices: window.__dead.includes(id) ? [] : [{ id }] }), { status: 200 }));
+      }
+      if (window.__dead.some((id) => u.endsWith(`device_id=${id}`) || String(opts.body).includes(`"${id}"`))) {
+        return Promise.resolve(new Response('{"error":{"status":404,"message":"Device not found"}}', { status: 404 }));
+      }
       if (window.__api401Once && !u.includes('/me/player?') && opts.method === 'PUT' && u.includes('/play')) {
         window.__api401Once = false;
         return Promise.resolve(new Response('{"error":"expired"}', { status: 401 }));
@@ -98,6 +114,7 @@
       if (u.includes('/me/player/play') && opts.body) {
         try {
           const b = JSON.parse(opts.body);
+          (window.__plays = window.__plays || []).push(b);
           const uri = (b.offset && b.offset.uri) || (b.uris && b.uris[0]) || b.context_uri;
           if (window.__player) window.__player._ctx = b.context_uri || null;
           if (uri && window.__player) setTimeout(() => window.__player._play(uri), 20);
