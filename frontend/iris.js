@@ -610,6 +610,7 @@
     if (phase === 'off') {
       if (offReason === 'muted') text = 'Microphone off';
       else if (offReason === 'blocked') text = 'Microphone blocked. Allow it in the address bar, then press Retry';
+      else if (offReason === 'resting') text = 'Microphone resting';
       else if (offReason === 'no-mic') text = 'No microphone found';
     }
     if (phase === 'speaking' && response) text = response;

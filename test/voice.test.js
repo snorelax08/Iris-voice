@@ -84,9 +84,10 @@ function makeEnv(opts = {}) {
     CustomEvent: class { constructor(name, init) { this.type = name; this.detail = init && init.detail; } },
     dispatchEvent: (e) => { events.push({ name: e.type, detail: e.detail, at: now }); return true; },
     addEventListener: (n, fn) => { (listeners[n] = listeners[n] || []).push(fn); }, removeEventListener: () => {},
-    document: { hidden: false, addEventListener: () => {} },
+    document: { hidden: false, addEventListener: (n, fn) => { (listeners[n] = listeners[n] || []).push(fn); } },
     AkonDebug: { log: (m, l) => logs.push(`${l || 'info'}: ${m}`) },
-    IRIS_FLAGS: opts.flags || undefined
+    IRIS_FLAGS: opts.flags || undefined,
+    IRIS_IOS: !!opts.ios
   };
   if (opts.getUserMedia) ctx.navigator = { mediaDevices: { getUserMedia: opts.getUserMedia } };
   if (speech) {
@@ -126,7 +127,9 @@ function makeEnv(opts = {}) {
 
   const talk = () => (listeners['iris:talking'] || []).forEach((fn) => fn({}));
 
-  return { VC, talk, say, advance, rec, recs, stats, events, logs, commands, alts, flush,
+  const show = (on) => { ctx.document.hidden = !on; (listeners.visibilitychange || []).forEach((fn) => fn({})); };
+
+  return { VC, talk, show, say, advance, rec, recs, stats, events, logs, commands, alts, flush,
     meant: (c) => { const i = ctx.AkonIntent.extractIntent(c); return ctx.IrisContext.misheard(i, [], []).type; },
     wakes: () => events.filter((e) => e.name === 'akon:wake').length,
     phases: () => events.filter((e) => e.name === 'akon:phase').map((e) => e.detail.phase),
@@ -1060,6 +1063,123 @@ const tick = () => new Promise((r) => setImmediate(r));
     e.VC.listenNow();
     e.advance(8500);
     eq(e.lastPhase().phase, 'idle', 'phase');
+  });
+
+  // ---------------- iPhone (real logs, 2026-12-24): a session that is cut off leaves the next ones deaf
+  const cuts = (e) => e.stats.stop + e.stats.abort;
+  await test('iPhone: a quiet room is left alone (no "stalled" restarts)', async () => {
+    const e = makeEnv({ ios: true });
+    e.advance(180000);
+    eq([cuts(e), e.stats.start], [0, 1], 'cuts and starts');
+  });
+  await test('iPhone: no second capture of the microphone', async () => {
+    let asked = 0;
+    const e = makeEnv({ ios: true, getUserMedia: async () => { asked++; throw new Error('x'); } }); await tick();
+    eq([asked, e.stats.start], [0, 1], 'getUserMedia calls and starts');
+  });
+  await test('iPhone: an utterance held open by music runs once, without stop(), and the next "Iris" in it counts', async () => {
+    const e = makeEnv({ ios: true });
+    const i = e.say('iris play mr rager', { noFinal: true });
+    e.advance(2000); await tick();
+    eq(e.commands, ['play mr rager'], 'first command');
+    e.rec()._emit(i, ['iris play mr rager la la'], false); e.advance(5000); await tick();
+    eq(e.commands, ['play mr rager'], 'singing after it');
+    e.rec()._emit(i, ['iris play mr rager la la iris pause'], false); e.advance(2000); await tick();
+    e.rec()._emit(i, ['iris play mr rager la la iris pause'], true); e.advance(100); await tick();
+    eq([e.commands, cuts(e)], [['play mr rager', 'pause'], 0], 'commands and cuts');
+  });
+  await test('iPhone: "Iris" with nothing after it lapses without cutting the session or waking again', async () => {
+    const e = makeEnv({ ios: true });
+    const i = e.say('iris', { noFinal: true });
+    e.advance(9000);
+    e.rec()._emit(i, ['iris how are you'], false); e.advance(100); await tick();
+    eq([e.wakes(), e.lastPhase().phase, e.commands, cuts(e)], [1, 'idle', [], 0], 'state');
+  });
+  await test('iPhone: a tap in an open utterance takes only the words after the tap', async () => {
+    const e = makeEnv({ ios: true });
+    const i = e.say('so he said', { noFinal: true });
+    e.VC.listenNow();
+    e.rec()._emit(i, ['so he said play believer'], true); e.advance(100); await tick();
+    eq(e.commands, ['play believer'], 'commands');
+  });
+  await test('iPhone: the same final sent twice runs once; a real second command still runs', async () => {
+    const e = makeEnv({ ios: true });
+    e.say('iris next', { step: 10 });
+    e.rec()._emit(1, ['iris next'], true); await tick();
+    eq(e.commands, ['next'], 'the copy');
+    e.setIdx(2);
+    e.say('iris next'); await tick();
+    eq(e.commands, ['next', 'next'], 'a second request');
+  });
+  await test('iPhone: refused while another app is open -> listens again on return, not "blocked"', async () => {
+    const e = makeEnv({ ios: true });
+    e.show(false);
+    e.rec().running = false;
+    e.rec().onerror({ error: 'not-allowed' });   // Safari sends no end event after this
+    e.advance(60000);
+    eq(e.stats.start, 1, 'starts while hidden');
+    e.show(true); e.advance(500);
+    eq([e.stats.start, e.VC.isBlocked()], [2, false], 'starts and blocked');
+    e.say('iris pause'); await tick();
+    eq(e.commands, ['pause'], 'commands');
+  });
+  await test('iPhone: "iris" and "pause" as two finals at once are a wake and a command, not a copy', async () => {
+    const e = makeEnv({ ios: true });
+    e.rec()._emit(0, ['iris'], true); e.rec()._emit(1, ['pause'], true); await tick();
+    eq(e.commands, ['pause'], 'commands');
+  });
+  await test('iPhone: earlier words rewritten by Safari do not hide or change the next command', async () => {
+    const run = async (first, second, tap) => {
+      const e = makeEnv({ ios: true });
+      const i = e.say(first, { noFinal: true });
+      e.advance(2000); await tick();
+      if (tap) e.VC.listenNow();
+      e.rec()._emit(i, [second], false); e.advance(2000); await tick();
+      e.rec()._emit(i, [second], true); e.advance(100); await tick();
+      return e.commands.slice(1);
+    };
+    eq(await run('iris play k d cudi', 'iris play kd cudi iris pause'), ['pause'], 'joined');
+    eq(await run('iris play kd cudi', 'iris play k d cudi pause', true), ['pause'], 'split, after a tap');
+    eq(await run('iris play mr raju', 'iris play mr rager'), [], 'only a rewrite');
+    eq(await run('iris play mr rager', 'iris play mr rager eris pause'), ['pause'], '"Iris" written wrong');
+  });
+  await test('iPhone: words after a command that are not for Iris show in the log', async () => {
+    const e = makeEnv({ ios: true });
+    const i = e.say('iris next', { noFinal: true });
+    e.advance(2000); await tick();
+    e.rec()._emit(i, ['iris next so what now'], true); await tick();
+    eq([e.commands, e.logs.some((l) => /Heard "so what now"/.test(l))], [['next'], true], 'commands and log');
+  });
+  await test('iPhone: a session that iOS ended silently off screen is replaced on return; a live one is kept', async () => {
+    const e = makeEnv({ ios: true });
+    e.show(false); e.advance(5000); e.show(true); e.advance(500);
+    eq([e.recs[0].running, cuts(e)], [true, 0], 'live session');
+    e.show(false); e.rec().running = false; // no end event
+    e.show(true); e.advance(500);
+    e.setIdx(0); e.say('iris pause'); await tick();
+    eq([e.commands, cuts(e)], [['pause'], 0], 'after a silent end');
+  });
+  await test('iPhone: silent taps far apart, or cut short by leaving the page, do not start a rest', async () => {
+    const e = makeEnv({ ios: true });
+    e.VC.listenNow(); e.advance(8500); e.advance(600000);
+    e.VC.listenNow(); e.advance(8500);
+    eq([e.lastPhase().phase, cuts(e)], ['idle', 0], 'ten minutes apart');
+    e.VC.listenNow(); e.show(false); e.advance(8500); e.show(true);
+    eq([e.lastPhase().phase, cuts(e)], ['idle', 0], 'left the page');
+  });
+  await test('iPhone: two taps without a word -> rests a minute, then hears again', async () => {
+    const e = makeEnv({ ios: true });
+    e.VC.listenNow(); e.advance(8500);
+    eq([e.lastPhase().phase, cuts(e)], ['idle', 0], 'after one tap');
+    e.VC.listenNow(); e.advance(8500);
+    eq(e.lastPhase(), { phase: 'off', reason: 'resting' }, 'after two');
+    const starts = e.stats.start;
+    e.advance(40000); e.VC.listenNow(); e.VC.start();
+    eq([e.stats.start, e.lastPhase().reason], [starts, 'resting'], 'a tap or the microphone button must not start it early');
+    e.advance(25000);
+    eq([e.stats.start, e.lastPhase().phase], [starts + 1, 'idle'], 'after a minute');
+    e.say('iris pause'); await tick();
+    eq(e.commands, ['pause'], 'commands');
   });
 
   if (failed) {

@@ -315,7 +315,7 @@ Plain JavaScript, HTML and CSS · Node.js and Express · the browser's Web Speec
 ## Honest limits
 
 - Iris needs Spotify Premium and plays only in its own browser tab. It doesn't control your phone or other speakers.
-- Chrome or Edge on a computer works best. Phones can't listen continuously in the browser.
+- Chrome or Edge on a computer works best. On an iPhone it works, but iOS can stop passing sound to web pages for a minute at a time, and only the side buttons change the volume.
 - The tab must stay open. While it is hidden behind another tab, Iris doesn't turn the music down to hear you.
 - Two requests in one sentence ("skip this and keep the playlist going") often fail.
 - Mood requests start from playlists and a hand-made artist list, because Spotify closed its recommendation tools to apps like this one.
