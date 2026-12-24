@@ -9,7 +9,18 @@ From a real iPhone log: paused, 11 minutes away, then "Device not found" (404) f
 - "Resume" after that goes on with the same song from where it was.
 - If even a new player doesn't get ready within 10 s, Iris says to reload the page.
 - A new player may need one tap before the phone allows sound. That tap also starts the waiting song.
+- Code review of this change, fixed with fakes only: only "Device not found" replaces the player, not any 404; coming back to the page doesn't take music from another device; a pause or a newer song wins over one still waiting for the new player; the Play button and the Space key recover like "resume"; the new player keeps the volume; the page no longer shows "playing" for a player that is gone.
 - Known gap: "next" and "previous" need a song playing first after the player was replaced.
+
+## Unreleased — share menu (2026-12-24)
+
+Tested offline with a stand-in Spotify and share sheet only; `docs/MANUAL_CHECKS.md` "Share" needs a real phone.
+
+- The log out button is now a small iris in the song's colours. It opens a menu with "Share this screen" and "Log out of Spotify".
+- Sharing makes a picture of the Iris screen for a story or status (1080x1920) or a post (1080x1350): the song's eye, its name, the whole cover, artist and Spotify's logo. It is made in the browser and is not uploaded by Iris.
+- "Share picture" opens the device's own share sheet. Where a browser can't share files there is only "Save picture". "Copy song link" copies the Spotify link, for a link sticker.
+- A website can't open Instagram's story editor directly; only installed apps can.
+- Code review of this change, fixed: a slow cover no longer leaves the old picture beside the new song link or holds the picture back for more than 4 s; closing the menu with a tap no longer also taps the eye; Escape closes it in Safari too; tapping Share twice shows no error; names written without spaces (Japanese, Thai) break into lines.
 
 ## Unreleased — iPhone fixes (2026-12-24)
 
