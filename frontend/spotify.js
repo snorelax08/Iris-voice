@@ -43,6 +43,7 @@ const SpotifyController = (() => {
   let player = null;
   let deviceId = null;
   let deviceActivated = false;
+  let deviceReadyCount = 0;
   let accessToken = null;
   let onStateChangeCallback = null;
   // Phase 4 follow-up: what played, and the first song of Iris's latest play, so
@@ -117,6 +118,7 @@ const SpotifyController = (() => {
     player.addListener('ready', ({ device_id }) => {
       deviceId = device_id;
       deviceActivated = false;
+      deviceReadyCount++;
       log(`Iris Web Player ready (device ${device_id})`);
 
       // Report the device id to the backend purely for the /auth/debug panel.
@@ -254,6 +256,18 @@ const SpotifyController = (() => {
     return transferPlaybackHere();
   }
 
+  // Spotify said it does not know this device (404): the player lost its connection, as it did on an
+  // iPhone after another app was open, and every play failed until a reload. Connect it again.
+  async function reviveDevice() {
+    deviceActivated = false;
+    if (!player) return;
+    log('Spotify lost the Iris player — connecting it again', 'warn');
+    const old = deviceReadyCount;
+    player.connect();
+    for (let i = 0; i < 30 && deviceReadyCount === old; i++) await sleep(100);
+    await ensureActiveDevice();
+  }
+
   // Song search/matching moved to the backend (POST /api/resolve, backend/music/*):
   // it needs a confidence gate, caching, an optional LLM step (API key can't live
   // in the browser) and offline tests. This controller now only does playback.
@@ -291,7 +305,8 @@ const SpotifyController = (() => {
     }
     if (!good(res)) {
       log(`Play failed (status ${res.status}) — retrying once`, 'warn');
-      await sleep(500);
+      if (res.status === 404) await reviveDevice();
+      else await sleep(500);
       res = await attemptPlay(false);
     }
 
@@ -575,10 +590,20 @@ const SpotifyController = (() => {
   }
 
   // Phase 3: confirm a play request landed (play already retries the request itself).
-  async function verifyPlaying(kind, uri, beforeState) {
+  // again: sends the same request once more when nothing has happened.
+  async function verifyPlaying(kind, uri, beforeState, again) {
     const V = window.IrisVerify;
     if (!V || !player) return null;
-    const ok = await V.waitFor(V.expectation(kind, uri, beforeState), readState, { timeoutMs: 4000 });
+    const check = V.expectation(kind, uri, beforeState);
+    let ok = await V.waitFor(check, readState, { timeoutMs: 4000 });
+    if (!ok && again) {
+      // "Spotify accepted Mr. Rager, but it isn't playing yet" on an iPhone (real log, 2026-12-24).
+      const { state } = await readState();
+      const t = state && state.track_window && state.track_window.current_track;
+      log(`Not playing yet (player shows ${t ? `${t.name}${state.paused ? ', paused' : ''}` : 'nothing'}) — asking Spotify once more`, 'warn');
+      deviceActivated = false; // so that playing first makes this player the active one again
+      if (await again()) ok = await V.waitFor(check, readState, { timeoutMs: 4000 });
+    }
     log(ok ? `Verified: playing ${uri}` : `Unverified: ${uri} not playing yet`, ok ? 'info' : 'warn');
     return ok;
   }

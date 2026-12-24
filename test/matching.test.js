@@ -49,6 +49,10 @@ const CATALOG = [
   T('Live Forever', 'Oasis', 65),
   T('Smack That', ['Akon', 'Eminem'], 75),
   T('Lonely', 'Akon', 70),
+  T('Mr. Rager', 'Kid Cudi', 70),
+  T('RAGER', ['CAMIL', '333mxrcy'], 30),
+  T('Why Raju', ['Vandemataram Srinivas', 'Udit Narayan'], 20),
+  T('Mr. Perfect', ['Devi Sri Prasad', 'Baba Sehgal'], 45),
   T('Obscure Song (Karaoke Version)', 'Karaoke Kings', 1)
 ];
 
@@ -110,7 +114,12 @@ const cases = [
   // Real voice 2026-12-23: Hindi and English recognition side by side.
   ['kesariya', { play: 'Kesariya (From "Brahmastra")' }, { alternatives: ['que seria'] }],
   ['bilivar', { play: 'Believer' }, { alternatives: ['believer'] }],
+  // Real log 2026-12-24 (iPhone): "Mr. Rager" written the way it sounds in India.
+  ['mr raju', { play: 'Mr. Rager', artist: 'Kid Cudi' }],
+  ['mr rager by kakkodi', { play: 'Mr. Rager', artist: 'Kid Cudi' }],
+  ['why raju', { play: 'Why Raju' }], // a song that is really called that
   // Must NOT play:
+  ['raga', { notPlay: true }], // one word is too little to go on: "RAGER" is only offered
   ['obscure song by nobody', { notPlay: true }], // only a karaoke version exists
   ['what time is it', { notPlay: true }, { implicit: true }],
   [LYRIC, { notPlay: true }], // lyric fragment, no LLM configured

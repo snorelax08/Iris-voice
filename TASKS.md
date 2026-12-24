@@ -1,5 +1,11 @@
 # TASKS.md — Iris Post-Audit Work
 
+## iPhone fixes (2026-12-24)
+
+- [x] Deaf recognizer, double commands, "mr raju", songs that don't start, crowded top bar (code + offline tests)
+- [ ] `docs/MANUAL_CHECKS.md` "iPhone" on a real phone
+- [ ] Next: polish the phone layout, then a share picture for stories and posts
+
 ## New design "Wide awake" (2026-12-22)
 
 - [x] 3D eye, cover colours, fitted song names, new icon (code + offline tests)

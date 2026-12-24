@@ -7,7 +7,7 @@
  *
  * Dependencies are injected (search, llm) so the whole pipeline runs offline in tests.
  */
-const { parseSongRequest, buildSearchQueries } = require('./query');
+const { parseSongRequest, buildSearchQueries, soundsLikeEr } = require('./query');
 const { filterTracks, scoreTracks, pickBestTrack } = require('./rank');
 const { normalize } = require('./text');
 const { extractIntent } = require('../../shared/intent');
@@ -192,6 +192,28 @@ async function resolveSong(input, deps) {
       alternatives: decision.alternatives.map(formatTrack),
       confidence: decision.confidence
     };
+  }
+
+  // Nothing fits the words as written: try the last word as an English "-er". Only a song with
+  // exactly that title counts. Two words or more play; a single word is only offered.
+  const spelled = result ? null : soundsLikeEr(req);
+  if (spelled) {
+    const sTrace = { queries: [], errors: [] };
+    const s = await searchAndRank(parseSongRequest(spelled, { source: 'llm' }), search, sTrace).catch((err) => {
+      trace.errors.push(`"${spelled}": ${err.message}`);
+      return null;
+    });
+    trace.queries.push(...sTrace.queries);
+    if (s && s.decision.action === 'play' && s.decision.best.details.titleSim >= 0.98) {
+      const track = formatTrack(s.decision.best);
+      const others = decision.options.map(formatTrack);
+      result = spelled.includes(' ')
+        ? { action: 'play', track, alternatives: others.slice(0, 2), confidence: s.decision.confidence }
+        : { action: 'choose', options: dedupeOptions([track, ...others]), confidence: s.decision.confidence };
+      source = 'sounds-like';
+      trace.soundsLike = spelled;
+      trace.top = [...sTrace.top.slice(0, 1), ...trace.top];
+    }
   }
 
   // Phase 6: the title search's picks for a lyric line are checked against their real
