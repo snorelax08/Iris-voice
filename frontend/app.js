@@ -307,7 +307,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (VoiceControl.isEnabled()) {
         VoiceControl.stop();
       } else {
-        VoiceControl.start();
+        VoiceControl.start(); // while an iPhone's microphone rests, this only says so
       }
     });
 
@@ -398,19 +398,22 @@ document.addEventListener('DOMContentLoaded', () => {
       // Phase 3: remember what was playing, so a context play can be confirmed by change.
       const before = await SpotifyController.currentState().catch(() => null);
       // Phase 2: an artist / album / playlist option plays as a context.
-      const success = track.kind
-        ? await SpotifyController.playContext(track.uri)
-        : await SpotifyController.playTrack(track.uri, track.albumUri);
+      const play = () => (track.kind
+        ? SpotifyController.playContext(track.uri)
+        : SpotifyController.playTrack(track.uri, track.albumUri));
+      const success = await play();
 
       // Phase 3: a 204 is not playback. Confirm against the player's own state.
       if (success) {
-        const verified = await SpotifyController.verifyPlaying(track.kind ? 'play_context' : 'play_track', track.uri, before);
+        const verified = await SpotifyController.verifyPlaying(track.kind ? 'play_context' : 'play_track', track.uri, before,
+          () => (seq === commandSeq ? play() : false)); // not over a newer command
         if (verified === false && seq === commandSeq) {
           askUser(`Spotify accepted ${track.name}, but it isn't playing yet. Say it again if nothing starts.`, seq);
         }
       }
 
       if (!success) {
+        askUser(`Spotify couldn't start ${track.name}. Try again.`, seq); // it failed without a word
         analytics.capture("playback_failed", {
           command_id: commandId,
           error_code: "play_request_failed",
@@ -761,6 +764,10 @@ document.addEventListener('DOMContentLoaded', () => {
     restart: 'restart the song', volume: 'change the volume', shuffle: 'change shuffle', repeat: 'change repeat'
   };
   async function runControl(commandId, category, kind, arg, seq) {
+    if (kind === 'volume' && window.IRIS_IOS) {
+      askUser('Only the side buttons can change the volume on this device.', seq); // Apple's rule for web pages
+      return null;
+    }
     let outcome = null;
     await trackCommandAction(commandId, category, async () => {
       outcome = await SpotifyController.control(kind, arg);
