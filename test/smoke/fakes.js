@@ -47,11 +47,13 @@
   const CATALOG = (window.__catalog = {});
   let made = 0;
   window.__dead = []; // device ids that Spotify no longer knows
+  let frameEl = null;
   let frame = 0; // the real SDK script makes one hidden frame; every Player of the page talks through it
   class Player {
     constructor(opts) { this.opts = opts; this.l = {}; this.vol = opts.volume || 0.7; this.calls = []; this.state = null; this.id = made++ ? `fake-device-${made}` : 'fake-device'; window.__player = this;
       // A second player in a frame that Spotify has dropped gets "ready", and 404 (real log, 2026-12-24, 10:06 PM).
       this.frame = frame;
+      this.el = frameEl;
       if (window.__deadForGood || window.__deadFrame === frame) window.__dead.push(this.id);
     }
     addListener(n, f) { (this.l[n] = this.l[n] || []).push(f); return true; }
@@ -76,7 +78,7 @@
       const t = this.state.track_window.current_track;
       this._set({ position: 0, track_window: Object.assign({}, this.state.track_window, { current_track: Object.assign({}, t, { uri: t.uri + ':' + dir }) }) });
     }
-    getCurrentState() { return Promise.resolve(this.state ? JSON.parse(JSON.stringify(this.state)) : null); }
+    getCurrentState() { if (!this.el.isConnected) return new Promise(() => {}); return Promise.resolve(this.state ? JSON.parse(JSON.stringify(this.state)) : null); }
     seek(ms) { this.calls.push('seek:' + ms); this._set({ position: ms }); return Promise.resolve(); }
     setVolume(v) { this.calls.push('setVolume:' + Math.round(v * 100)); this.vol = v; return Promise.resolve(); }
     getVolume() { return Promise.resolve(this.vol); }
@@ -97,7 +99,7 @@
   window.__installFakeSdk = () => {
     window.Spotify = { Player };
     frame++;
-    const el = document.createElement('iframe');
+    const el = frameEl = document.createElement('iframe');
     el.src = 'https://sdk.scdn.co/embedded/index.html';
     // The real SDK signals readiness asynchronously (after its iframe loads), i.e. after the app scripts.
     const go = () => { document.body.appendChild(el); setTimeout(() => window.onSpotifyWebPlaybackSDKReady && window.onSpotifyWebPlaybackSDKReady(), 30); };
@@ -112,6 +114,7 @@
     if (u.startsWith('https://api.spotify.com/')) {
       window.__api.push(`${opts.method || 'GET'} ${u.replace('https://api.spotify.com/v1', '')}`);
       if (u.endsWith('/me/player/devices')) {
+        if (window.__noList) return Promise.resolve(new Response('{"error":{"status":403}}', { status: 403 }));
         const id = window.__player && window.__player.id;
         return Promise.resolve(new Response(JSON.stringify({ devices: window.__dead.includes(id) ? [] : [{ id }] }), { status: 200 }));
       }

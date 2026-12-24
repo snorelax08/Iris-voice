@@ -8,6 +8,7 @@ From a real iPhone log on the hosted Iris (Safari, about 8 minutes after a song)
 - Iris uses the new player only once it is in Spotify's own list of devices. "Ready" alone is no longer enough.
 - If Spotify doesn't know the new player either, Iris says to reload the page instead of "Try again?". The next command still tries again by itself.
 - Debug info shows the old and the new device id.
+- Code review of this change, fixed with fakes only: a pause while the new player is being made wins at once and is not undone by an older "resume"; no answer from Spotify no longer counts as "known"; one passing 404 does not cost the new player; a player that Iris gives up on is removed from the page.
 
 ## Unreleased — looks for the shared picture (2026-12-24)
 
