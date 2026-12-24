@@ -506,7 +506,7 @@
     const id = /^spotify:track:([A-Za-z0-9]+)$/.exec(track.uri || '');
     const url = id ? `https://open.spotify.com/track/${id[1]}` : '';
     const album = (track.album && track.album.name) || '';
-    S.song = Object.assign({ name, artist: (track.artists || []).map((a) => a.name).join(', '), album, art, url }, splitTitle(name));
+    S.song = Object.assign({ name, artist: (track.artists || []).map((a) => a.name).join(', '), album, art, url, first: ((track.artists || [])[0] || {}).name || '' }, splitTitle(name));
     S.matched = false;
     $('dockArtist').textContent = S.song.artist;
     $('dockAlbum').textContent = album;
@@ -542,8 +542,10 @@
 
   on('akon:state', (st) => {
     const track = st.track_window && st.track_window.current_track;
-    S.playing = !!track && !st.paused;
     const key = track ? track.uri || track.name : null;
+    const before = [S.playing, $('dockShuffle').getAttribute('aria-pressed') === 'true', prog.pos + (S.playing ? performance.now() - prog.at : 0)];
+    S.playing = !!track && !st.paused;
+    const sameSong = key === S.trackKey;
     $('dockTitle').textContent = track ? track.name : 'Nothing playing';
     if (key !== S.trackKey) {
       S.trackKey = key;
@@ -561,6 +563,8 @@
     prog.at = performance.now();
     renderProgress();
     render();
+    // The picture to share shows the buttons and the time, so a pause, shuffle or jump by voice changes it too.
+    if (sameSong && window.IrisShare && (before[0] !== S.playing || before[1] !== !!st.shuffle || Math.abs(before[2] - prog.pos) > 3000)) window.IrisShare.refresh();
     if (track && !volInit) initVol();
   });
 
