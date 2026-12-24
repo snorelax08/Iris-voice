@@ -43,7 +43,18 @@ const SpotifyController = (() => {
   let player = null;
   let deviceId = null;
   let deviceActivated = false;
-  let deviceReadyCount = 0;
+  let reviving = null;       // a replacement of the player under way
+  let transferring = null;
+  let stranded = false;      // even a new player didn't get ready: only a reload helps
+  let activated = null;      // the player that has had its tap (autoplay rules)
+  let needsTap = false;      // the browser blocked the sound
+  let wanted = 0;            // counts plays and pauses: a play that had to wait checks it is still the newest
+  let lastVolume = 70;
+  let lastState = null;
+  let lastSong = null;       // { uri, asked, context, position, duration, playing } from the newest player state
+  let lost = null;           // lastSong when the player was replaced, until something plays
+  let queue = null;          // the uris of the latest discovery queue
+  const AWAY_MS = 20000;     // page hidden for this long: Spotify may have dropped the player
   let accessToken = null;
   let onStateChangeCallback = null;
   // Phase 4 follow-up: what played, and the first song of Iris's latest play, so
@@ -107,18 +118,27 @@ const SpotifyController = (() => {
       return;
     }
 
-    player = new Spotify.Player({
+    makePlayer(onReady);
+  }
+
+  let onReadyCallback = null;
+  function makePlayer(onReady) {
+    const replacing = !onReady;
+    if (onReady) onReadyCallback = onReady;
+    const mine = new Spotify.Player({
       name: 'Iris Web Player',
       getOAuthToken: (cb) => {
         getToken().then(cb).catch((err) => log(`getOAuthToken failed: ${err.message}`, 'error'));
       },
-      volume: 0.7
+      volume: lastVolume / 100
     });
+    player = mine;
 
     player.addListener('ready', ({ device_id }) => {
+      if (mine !== player) return; // replaced meanwhile
       deviceId = device_id;
       deviceActivated = false;
-      deviceReadyCount++;
+      stranded = false;
       log(`Iris Web Player ready (device ${device_id})`);
 
       // Report the device id to the backend purely for the /auth/debug panel.
@@ -133,12 +153,15 @@ const SpotifyController = (() => {
       // still works (Spotify auto-activates on play), but subsequent
       // pause/next/previous calls can behave inconsistently if some other
       // Spotify Connect device is (or later becomes) the active one.
-      transferPlaybackHere();
+      // Not for a replacement: coming back to the page must not pull music off another device.
+      // The next command does it.
+      if (!replacing) transferPlaybackHere();
 
-      if (onReady) onReady(device_id);
+      if (onReadyCallback) onReadyCallback(device_id);
     });
 
     player.addListener('not_ready', ({ device_id }) => {
+      if (mine !== player) return;
       deviceActivated = false;
       log(`Iris Web Player went offline (device ${device_id})`, 'warn');
     });
@@ -152,13 +175,24 @@ const SpotifyController = (() => {
     // Autoplay blocked (no user gesture yet — the old Start click used to provide one).
     // Surface it so the UI can ask for a single tap instead of failing silently.
     player.addListener('autoplay_failed', () => {
+      if (mine !== player) return;
+      needsTap = true;
       log('Browser blocked autoplay — tap anywhere on the page to allow sound', 'warn');
       try { window.dispatchEvent(new CustomEvent('akon:autoplay-blocked')); } catch (e) { /* ignore */ }
     });
 
     player.addListener('player_state_changed', (state) => {
+      if (mine !== player) return;
       const t = window.IrisContext && IrisContext.trackFromState(state);
       if (t) {
+        const linked = state.track_window.current_track.linked_from;
+        lastState = state;
+        lastSong = {
+          uri: t.uri, asked: (linked && linked.uri) || t.uri, context: t.contextUri,
+          position: state.position || 0, duration: state.duration || 0, playing: !state.paused
+        };
+        lost = null;
+        if (!state.paused) needsTap = false;
         const fresh = freshPending && (!history.length || history[history.length - 1].uri !== t.uri);
         if (fresh) {
           freshUri = t.uri;
@@ -193,6 +227,7 @@ const SpotifyController = (() => {
 
     if (!res.ok && res.status !== 204) {
       const bodyText = await res.text().catch(() => '');
+      res.irisBody = bodyText; // it can be read only once
       log(`${options.method || 'GET'} ${url} -> ${res.status} ${bodyText}`.slice(0, 300), 'warn');
 
       // B9 (v6): the cached token expires after ~1 h. On 401, fetch a fresh one from the
@@ -220,8 +255,17 @@ const SpotifyController = (() => {
   }
 
   // ---- Device activation (fixes "device not showing" / race conditions) ----
-  async function transferPlaybackHere(retriesLeft = 3, delay = 400) {
-    if (!deviceId) return false;
+  // The ready event and a play both ask for it; one round of attempts serves both.
+  function transferPlaybackHere() {
+    if (!transferring || transferring.id !== deviceId) {
+      const mine = transferring = { id: deviceId };
+      mine.done = tryTransfer().finally(() => { if (transferring === mine) transferring = null; });
+    }
+    return transferring.done;
+  }
+
+  async function tryTransfer(retriesLeft = 3, delay = 400, id = deviceId) {
+    if (!deviceId || id !== deviceId) return false; // the player was replaced
 
     try {
       const res = await apiRequest('https://api.spotify.com/v1/me/player', {
@@ -240,7 +284,7 @@ const SpotifyController = (() => {
       log(`Playback transfer attempt failed: ${err.message}`, 'warn');
       if (retriesLeft > 0) {
         await sleep(delay);
-        return transferPlaybackHere(retriesLeft - 1, delay * 2);
+        return tryTransfer(retriesLeft - 1, delay * 2, id);
       }
       log('Giving up on playback transfer after 3 attempts — will still try to play', 'error');
       return false;
@@ -248,6 +292,8 @@ const SpotifyController = (() => {
   }
 
   async function ensureActiveDevice() {
+    if (reviving) await reviving;
+    else if (stranded) await reviveDevice();
     if (!deviceId) {
       log('No Iris Web Player device yet — is the SDK connected?', 'warn');
       return false;
@@ -256,16 +302,119 @@ const SpotifyController = (() => {
     return transferPlaybackHere();
   }
 
-  // Spotify said it does not know this device (404): the player lost its connection, as it did on an
-  // iPhone after another app was open, and every play failed until a reload. Connect it again.
-  async function reviveDevice() {
+  // Spotify said it does not know this device (404): the phone had put the page to sleep, and Spotify
+  // dropped the player. connect() on it again changes nothing: no "ready" event, the same dead device
+  // id, 404 for every play (real log, 2026-12-24). So build a new player, which gets a new device.
+  // -> true when it is ready. Callers at the same time share one attempt.
+  function reviveDevice() {
+    if (!reviving) reviving = replacePlayer().finally(() => { reviving = null; });
+    return reviving;
+  }
+
+  async function replacePlayer() {
+    if (!player) return false;
+    log('Spotify lost the Iris player — making a new one', 'warn');
+    const old = player;
+    player = null; // its late events and answers no longer count
+    deviceId = null;
     deviceActivated = false;
-    if (!player) return;
-    log('Spotify lost the Iris player — connecting it again', 'warn');
-    const old = deviceReadyCount;
-    player.connect();
-    for (let i = 0; i < 30 && deviceReadyCount === old; i++) await sleep(100);
-    await ensureActiveDevice();
+    needsTap = false;
+    lost = lastSong;
+    if (lost) lost.playing = false;
+    try { old.disconnect(); } catch (err) { /* it is gone anyway */ }
+    makePlayer();
+    // The page still shows the old player's last word; a player that died while playing sent no pause.
+    if (lastState && !lastState.paused && onStateChangeCallback) {
+      lastState = { ...lastState, paused: true, position: lost.position };
+      onStateChangeCallback(lastState);
+    }
+    for (let i = 0; i < 100 && !deviceId; i++) await sleep(100);
+    stranded = !deviceId;
+    if (stranded) log('The new player did not get ready — the page needs a reload', 'error');
+    return !stranded;
+  }
+
+  // -> true only when Spotify's own list of devices lacks this one
+  async function deviceGone() {
+    if (!deviceId) return false;
+    try {
+      const res = await apiRequest('https://api.spotify.com/v1/me/player/devices');
+      const { devices } = await res.json();
+      return Array.isArray(devices) && !devices.some((d) => d.id === deviceId);
+    } catch (err) {
+      return false; // can't tell
+    }
+  }
+
+  // Back after a while: find out now, not at the next command, which would have to wait for it.
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (!player || !deviceId || !hiddenAt || Date.now() - hiddenAt < AWAY_MS) return;
+    const id = deviceId;
+    const asked = wanted;
+    const idle = async () => { // never cut off music, or a play that is already dealing with this
+      const now = await readState();
+      return !reviving && id === deviceId && asked === wanted && !(now && now.state && !now.state.paused);
+    };
+    if (!(await idle()) || !(await deviceGone())) return;
+    await sleep(1500); // the SDK may be reconnecting by itself
+    if ((await deviceGone()) && (await idle())) await reviveDevice();
+  });
+
+  // State events come only on changes, so count the playing time in between. Timers stand still while
+  // the page sleeps, and the cap keeps that gap out.
+  let tickAt = Date.now();
+  setInterval(() => {
+    const now = Date.now();
+    if (lastSong && lastSong.playing) {
+      const at = lastSong.position + Math.min(now - tickAt, 65000);
+      lastSong.position = lastSong.duration ? Math.min(at, Math.max(0, lastSong.duration - 1000)) : at;
+    }
+    tickAt = now;
+  }, 5000);
+
+  // The song from before the player was replaced: a new player has nothing to resume.
+  async function playLost() {
+    const song = lost;
+    const mine = ++wanted;
+    await ensureActiveDevice(); // Spotify can need a moment to know the new player
+    if (mine !== wanted) return null;
+    const send = (body) => apiRequest(`https://api.spotify.com/v1/me/player/play?device_id=${deviceId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ ...body, position_ms: song.position })
+    });
+    const inQueue = queue && [song.uri, song.asked].find((u) => queue.includes(u));
+    const body = inQueue ? { uris: queue, offset: { uri: inQueue } }
+      : song.context ? { context_uri: song.context, offset: { uri: song.uri } } : { uris: [song.uri] };
+    let res = await send(body);
+    if (isLost(res)) { await sleep(700); res = await send(body); }
+    if (!res.ok && song.context) res = await send({ uris: [song.uri] }); // an artist takes no offset
+    log(res.ok ? `Resumed ${song.uri} on the new player` : `Resume on the new player failed (status ${res.status})`, res.ok ? 'info' : 'error');
+    if (res.ok) lost = null;
+    return res.ok;
+  }
+
+  // Other 404s exist (an album that is gone): those must not cost a working player.
+  const isLost = (res) => res.status === 404 && /device not found/i.test(res.irisBody || '');
+
+  // Sends a play request; on a lost device, once more on a new player.
+  // -> the response, or null when the user has asked for something else meanwhile
+  async function sendPlay(attempt, mine) {
+    let res = mine === wanted ? await attempt() : null;
+    if (res && isLost(res)) {
+      if (!(await deviceGone())) { // perhaps too new for Spotify, right after the page loaded
+        await sleep(700);
+        res = mine === wanted ? await attempt() : null;
+      }
+      if (res && isLost(res) && (await reviveDevice())) {
+        await ensureActiveDevice(); // Spotify can need a moment to know the new one
+        res = mine === wanted ? await attempt() : null;
+      }
+    }
+    if (mine !== wanted) return null;
+    if (res && (res.ok || res.status === 202)) lost = null; // "resume" now means the new song
+    return res;
   }
 
   // Song search/matching moved to the backend (POST /api/resolve, backend/music/*):
@@ -276,7 +425,9 @@ const SpotifyController = (() => {
   // contextUri (the track's album): playing a bare `uris: [uri]` queue left
   // nothing after the song, so "Akon next" had nowhere to go and looked broken.
   // With the album as context, next/previous always have somewhere to move.
+  // -> true, false, or null when a newer play or pause took over
   async function playTrack(uri, contextUri) {
+    const mine = ++wanted;
     await ensureActiveDevice();
     if (!deviceId) {
       log('Cannot play — no active Iris Web Player device', 'error');
@@ -296,7 +447,10 @@ const SpotifyController = (() => {
     const good = (r) => r.ok || r.status === 204 || r.status === 202;
 
     let useContext = !!contextUri;
-    let res = await attemptPlay(useContext);
+    queue = null;
+    let res = await sendPlay(() => attemptPlay(useContext), mine);
+    if (!res) return null;
+    if (!deviceId) return false; // no new player either
     if (!good(res) && useContext) {
       // Offset can fail for relinked tracks; the bare URI always works.
       log(`Play with album context failed (status ${res.status}) — retrying without context`, 'warn');
@@ -305,8 +459,7 @@ const SpotifyController = (() => {
     }
     if (!good(res)) {
       log(`Play failed (status ${res.status}) — retrying once`, 'warn');
-      if (res.status === 404) await reviveDevice();
-      else await sleep(500);
+      await sleep(500);
       res = await attemptPlay(false);
     }
 
@@ -317,6 +470,7 @@ const SpotifyController = (() => {
 
   // Phase 2: play a whole artist / album / playlist (context uri from /api/collection).
   async function playContext(contextUri) {
+    const mine = ++wanted;
     await ensureActiveDevice();
     if (!deviceId) {
       log('Cannot play — no active Iris Web Player device', 'error');
@@ -328,11 +482,13 @@ const SpotifyController = (() => {
         method: 'PUT',
         body: JSON.stringify({ context_uri: contextUri })
       });
-    let res = await attempt();
+    queue = null;
+    let res = await sendPlay(attempt, mine);
+    if (!res) return null;
+    if (!deviceId) return false; // no new player either
     if (!(res.ok || res.status === 204 || res.status === 202)) {
       log(`Play context failed (status ${res.status}) — retrying once`, 'warn');
-      if (res.status === 404) await reviveDevice();
-      else await sleep(500);
+      await sleep(500);
       res = await attempt();
     }
     const ok = res.ok || res.status === 204 || res.status === 202;
@@ -342,6 +498,7 @@ const SpotifyController = (() => {
 
   // Phase 5: a discovery queue. A list of uris (no context) so next/previous walk it.
   async function playUris(uris) {
+    const mine = ++wanted;
     await ensureActiveDevice();
     if (!deviceId || !uris || !uris.length) return false;
     freshPending = true;
@@ -350,11 +507,13 @@ const SpotifyController = (() => {
         method: 'PUT',
         body: JSON.stringify({ uris: uris.slice(0, 50), position_ms: 0 })
       });
-    let res = await attempt();
+    queue = uris.slice(0, 50);
+    let res = await sendPlay(attempt, mine);
+    if (!res) return null;
+    if (!deviceId) return false; // no new player either
     if (!(res.ok || res.status === 204 || res.status === 202)) {
       log(`Play queue failed (status ${res.status}) — retrying once`, 'warn');
-      if (res.status === 404) await reviveDevice();
-      else await sleep(500);
+      await sleep(500);
       res = await attempt();
     }
     const ok = res.ok || res.status === 204 || res.status === 202;
@@ -386,6 +545,8 @@ const SpotifyController = (() => {
   const restart = () => seek(0);
 
   async function pause() {
+    wanted++;
+    needsTap = false;
     if (player) {
       try {
         await player.pause();
@@ -403,10 +564,28 @@ const SpotifyController = (() => {
     return res.ok || res.status === 204;
   }
 
+  async function isPlaying(ms) {
+    for (const end = Date.now() + ms; ; await sleep(100)) {
+      const s = await readState();
+      if (s && s.state && !s.state.paused) return true;
+      if (Date.now() > end) return false;
+    }
+  }
+
   async function resume() {
+    if (reviving) await reviving;
+    if (lost && deviceId) return playLost();
     if (player) {
       try {
+        needsTap = false;
         await player.resume();
+        // The SDK says yes on a player that Spotify has dropped too, so look.
+        const asked = wanted;
+        const going = await isPlaying(700);
+        if (!going && asked === wanted && (await deviceGone())) {
+          if (!(await reviveDevice())) return false;
+          return asked === wanted ? (lost ? playLost() : true) : null;
+        }
         log('Resumed via SDK');
         return true;
       } catch (err) {
@@ -482,6 +661,7 @@ const SpotifyController = (() => {
   async function setVolume(percent, opts) {
     const clamped = Math.max(0, Math.min(100, percent));
     const quiet = !!(opts && opts.quiet);
+    if (!quiet) lastVolume = clamped; // for a replacement player
 
     if (player) {
       try {
@@ -597,7 +777,9 @@ const SpotifyController = (() => {
     const V = window.IrisVerify;
     if (!V || !player) return null;
     const check = V.expectation(kind, uri, beforeState);
+    const asked = wanted;
     let ok = await V.waitFor(check, readState, { timeoutMs: 4000 });
+    if (asked !== wanted) return null; // paused, or another song asked for
     if (!ok && again) {
       // "Spotify accepted Mr. Rager, but it isn't playing yet" on an iPhone (real log, 2026-12-24).
       const { state } = await readState();
@@ -621,10 +803,20 @@ const SpotifyController = (() => {
 
   // Must run inside a user gesture (tap/keypress). Lets the SDK's media element play
   // in browsers with strict autoplay rules. Returns false if the player isn't built yet.
-  function activate() {
+  // mayResume: a tap that is not on a player button, which does its own resume or pause.
+  function activate(mayResume) {
     if (!player) return false;
+    if (activated === player && !needsTap) return true;
+    // A finger going down is no permission for sound yet; the same tap's touchend and click are.
+    const ua = window.navigator.userActivation;
+    if (ua && !ua.isActive) return false;
     try {
       if (typeof player.activateElement === 'function') player.activateElement();
+      activated = player;
+      if (needsTap && mayResume) {
+        needsTap = false;
+        player.resume(); // the song that the browser held back
+      }
     } catch (err) {
       log(`activateElement failed: ${err.message}`, 'warn');
     }
@@ -646,6 +838,7 @@ const SpotifyController = (() => {
     getVolume,
     getDeviceId,
     activate,
+    isStranded: () => stranded,
     setShuffle,
     setRepeat,
     control,
