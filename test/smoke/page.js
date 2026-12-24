@@ -190,10 +190,14 @@ module.exports = async function page(browser, h) {
       check(screen.includes('Ready') && screen.includes('3:35'), `page: the screen look has the top of the phone screen too (${screen})`);
       check((await wordsOf('Eye'))[0] === 'Iris', 'page: the eye look leaves room for a music sticker');
       await wordsOf('Poster');
-      check(await p.$$eval('.share-looks canvas', (c) => c.every((x) => x.width > 100)), 'page: the four looks are shown small with this song');
+      check(await p.$$eval('.share-looks canvas', (c) => c.every((x) => x.getContext('2d').getImageData(x.width / 2, x.height / 2, 1, 1).data[3] === 255)), 'page: the four looks are shown small with this song');
       await p.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.__copied = t; } } }); });
       await p.click('#shareName');
       check((await p.evaluate(() => window.__copied)) === 'Believer Imagine Dragons' && (await text(p, '#shareName')) === 'Name copied', 'page: the song name can be copied for the music search');
+      // Said while the panel is open: the picture must not keep the old button.
+      const old = await p.getAttribute('#sharePic', 'src');
+      await p.evaluate(() => window.__player.pause());
+      check(await waitFor(async () => (await p.getAttribute('#sharePic', 'src')) !== old, 15000) && await ready(), 'page: a pause changes the picture too');
       for (const quiet of ['AbortError', 'InvalidStateError']) {
         await p.evaluate((n) => { window.__shareFails = n; }, quiet);
         await p.click('#shareGo');
@@ -221,10 +225,12 @@ module.exports = async function page(browser, h) {
       const m = await p.evaluate(() => ({ pic: document.getElementById('sharePic').getBoundingClientRect().height, end: document.getElementById('shareLink').getBoundingClientRect().bottom }));
       check(m.pic > 130 && m.end <= 568, `page: picture and buttons fit on a small phone (${JSON.stringify(m)})`);
       await shot(p, 'share-320');
-      await p.setViewportSize({ width: 844, height: 390 });
-      await sleep(300);
-      const side = await p.evaluate(() => { const b = (id) => document.getElementById(id).getBoundingClientRect(); return [b('sharePic').bottom, b('shareLink').bottom].map(Math.round); });
-      check(side.every((y) => y <= 380), `page: and on a phone on its side (${side})`);
+      for (const [width, height] of [[844, 390], [667, 331], [640, 320]]) {
+        await p.setViewportSize({ width, height });
+        await sleep(300);
+        const side = await p.evaluate(() => { const b = (id) => document.getElementById(id).getBoundingClientRect(); return [b('sharePic').height, b('sharePic').bottom, b('shareLink').bottom].map(Math.round); });
+        check(side[0] > 250 && side[1] <= height && side[2] <= height, `page: and on a phone on its side, ${width}x${height} (${side})`);
+      }
       check(state.errors.length === 0, `page: share 2D, no errors ${state.errors.join(' | ')}`);
       await ctx.close();
     },
