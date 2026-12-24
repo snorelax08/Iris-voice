@@ -216,7 +216,9 @@ window.IrisShare = (() => {
     const title = song ? song.main : 'Say “Iris”';
 
     // The eye. A long name gets more room, as on the page.
-    const R = eyeAt.R * (look !== 'eye' && title.length > 26 ? 0.8 : 1);
+    // So does a post with the controls and a second line, like (From "Brahmastra"): the name got tiny there.
+    const long = title.length > 26 || (format === 'post' && look !== 'poster' && song && song.rest);
+    const R = eyeAt.R * (look !== 'eye' && long ? 0.8 : 1);
     const x = f.w * eyeAt.x;
     const y = eyeAt.y - (eyeAt.R - R);
     g.fillStyle = bg;
@@ -279,8 +281,6 @@ window.IrisShare = (() => {
   const note = $('shareNote');
   let current = () => null; // the song on the page, from stage.js
   let song = null; // the one in the picture
-  let look = 'poster';
-  let format = 'story';
   let file = null;
   let url = '';
   let drawing = 0;
@@ -290,6 +290,8 @@ window.IrisShare = (() => {
   async function refresh() {
     if (!dialog.open) return;
     const id = ++drawing;
+    // Read from the page: Firefox keeps the last choice when the page is loaded again.
+    const [look, format] = ['shareLook', 'shareFormat'].map((n) => dialog.querySelector(`[name="${n}"]:checked`).value);
     song = current();
     file = null;
     go.disabled = save.disabled = true;
@@ -339,8 +341,9 @@ window.IrisShare = (() => {
 
   dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); }); // outside the panel
   $('shareClose').addEventListener('click', () => dialog.close());
-  dialog.querySelectorAll('[name="shareFormat"]').forEach((r) => r.addEventListener('change', () => { format = r.value; refresh(); }));
-  dialog.querySelectorAll('[name="shareLook"]').forEach((r) => r.addEventListener('change', () => { look = r.value; refresh(); }));
+  dialog.querySelectorAll('[type="radio"]').forEach((r) => r.addEventListener('change', refresh));
+  // The small pictures are only drawn while they show, so draw them when the window grows. Same size as in stage.css.
+  window.matchMedia('(min-width: 760px) and (min-height: 700px)').addEventListener('change', refresh);
   go.addEventListener('click', async () => {
     try {
       await navigator.share({ files: [file] }); // only the file: with a link beside it some apps drop the picture
@@ -364,7 +367,7 @@ window.IrisShare = (() => {
     } catch (err) { note.textContent = 'It could not be copied.'; }
   });
   copy(link, () => song.url, 'Link copied');
-  copy(nameBtn, () => `${song.main} ${song.artist.split(', ')[0]}`, 'Name copied'); // what their music search finds best
+  copy(nameBtn, () => `${song.main} ${song.first}`, 'Name copied'); // what their music search finds best
 
   return { open, refresh };
 })();
