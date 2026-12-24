@@ -63,6 +63,8 @@ The last button in the bar is a small iris in the song's colours. Its menu and t
 an eye: from a slit to the whole shape. `IrisEye.still()` draws the eye of the current song at any size, and
 `share.js` sets the words, cover and logos around it. A long name makes the eye smaller, as on the page. In a
 story all words stay out of the top and bottom 250 px, where Instagram and WhatsApp put their own buttons.
+There are three looks: "poster" (eye, name, cover), "player" (the phone screen; icons come from `stage.css`, time
+and buttons from the page) and "eye" (nothing else, so a music sticker fits).
 The picture is ready before you tap Share, because browsers refuse to share long after a tap.
 
 ## Colours

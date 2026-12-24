@@ -169,8 +169,29 @@ module.exports = async function page(browser, h) {
       await p.click('#shareGo');
       const sent = await p.evaluate(() => window.__shared.map((d) => [Object.keys(d).join(), d.files[0].type, d.files[0].name, d.files[0].size > 50000]));
       check(sent.length === 1 && sent[0].join('|') === 'files|image/jpeg|Iris Believer story.jpg|true', `page: Share hands over one picture (${sent})`);
-      await p.click('text=Post');
+      await p.click('text="Post"');
       check(await waitFor(async () => (await picture()) === '1080x1350', 15000) && await ready(), `page: a post is 1080x1350 (${await picture()})`);
+      // The looks: each is another picture, and the player look shows the page's own time.
+      await p.evaluate(() => {
+        const f = CanvasRenderingContext2D.prototype.fillText;
+        window.__words = [];
+        CanvasRenderingContext2D.prototype.fillText = function (t, ...r) { window.__words.push(t); return f.call(this, t, ...r); };
+      });
+      const wordsOf = async (look) => {
+        await p.evaluate(() => { window.__words.length = 0; });
+        const before = await p.getAttribute('#sharePic', 'src');
+        await p.click(`.share-looks >> text=${look}`);
+        await waitFor(async () => (await p.getAttribute('#sharePic', 'src')) !== before && await p.isEnabled('#shareGo'), 15000);
+        return p.evaluate(() => window.__words.slice(0, 6));
+      };
+      const player = await wordsOf('Player');
+      check(player.includes('3:35') && player.includes('Imagine Dragons'), `page: the player look has the times and the artist (${player})`);
+      check((await wordsOf('Eye'))[0] === 'Iris', 'page: the eye look leaves room for a music sticker');
+      await wordsOf('Poster');
+      check(await p.$$eval('.share-looks canvas', (c) => c.every((x) => x.width > 100)), 'page: the three looks are shown small with this song');
+      await p.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.__copied = t; } } }); });
+      await p.click('#shareName');
+      check((await p.evaluate(() => window.__copied)) === 'Believer Imagine Dragons' && (await text(p, '#shareName')) === 'Name copied', 'page: the song name can be copied for the music search');
       for (const quiet of ['AbortError', 'InvalidStateError']) {
         await p.evaluate((n) => { window.__shareFails = n; }, quiet);
         await p.click('#shareGo');
@@ -196,8 +217,12 @@ module.exports = async function page(browser, h) {
       check(await waitFor(() => p.isEnabled('#shareGo'), 15000), 'page: the picture works with the 2D eye too');
       await sleep(600);
       const m = await p.evaluate(() => ({ pic: document.getElementById('sharePic').getBoundingClientRect().height, end: document.getElementById('shareLink').getBoundingClientRect().bottom }));
-      check(m.pic > 150 && m.end <= 568, `page: picture and buttons fit on a small phone (${JSON.stringify(m)})`);
+      check(m.pic > 130 && m.end <= 568, `page: picture and buttons fit on a small phone (${JSON.stringify(m)})`);
       await shot(p, 'share-320');
+      await p.setViewportSize({ width: 844, height: 390 });
+      await sleep(300);
+      const side = await p.evaluate(() => { const b = (id) => document.getElementById(id).getBoundingClientRect(); return [b('sharePic').bottom, b('shareLink').bottom].map(Math.round); });
+      check(side.every((y) => y <= 380), `page: and on a phone on its side (${side})`);
       check(state.errors.length === 0, `page: share 2D, no errors ${state.errors.join(' | ')}`);
       await ctx.close();
     },
