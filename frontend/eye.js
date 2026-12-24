@@ -195,7 +195,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // Written by stage.js.
 const state = { mode: 'idle', hasSong: false, playing: false, shut: false }; // mode: idle | listening | thinking | choosing
 const goal = { x: 0, y: 0, R: 0 }; // where the eye should be, in CSS px
-const api = { state, goal, look: null, start, cut, paint, resize };
+const api = { state, goal, look: null, start, cut, paint, resize, still };
 
 let canvas = null;
 let gl = null;
@@ -238,6 +238,25 @@ function resize() {
   const w = Math.max(1, Math.round(W * d));
   const h = Math.max(1, Math.round(H * d));
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+}
+
+// The current iris, open and looking at you, as a w x h picture (share.js). Null without the 3D eye.
+// Drawn on the page's own canvas, which already holds this song's iris, and copied off it.
+function still(w, h, x, y, R) {
+  if (!gl || !colours) return null;
+  canvas.width = w;
+  canvas.height = h;
+  gl.draw({
+    uC: [x, h - y], uR: R, uGaze: [0, 0], uPupil: 0.33, uOpen: 1, uExp: 1.12, uRing: 0, uSweep: 0, uWave: 9, uT: 0,
+    uBg: colours.bg, uBgP: colours.bg, uIn: colours.inner, uOut: colours.outer, uHi: colours.hi
+  });
+  const copy = document.createElement('canvas');
+  copy.width = w;
+  copy.height = h;
+  copy.getContext('2d').drawImage(canvas, 0, 0);
+  resize();
+  drawn = 0; // the next frame must not be skipped: the page's canvas is empty until then
+  return copy;
 }
 
 // New colours (and, with a seed, a new iris). The page colour spreads out from the eye.

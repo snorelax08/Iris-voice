@@ -57,10 +57,12 @@
         return (s) => !!s.state && trackUris(s.state).includes(arg);
       case 'play_context':
         // The SDK reports context.uri for albums and playlists; for an artist it may not,
-        // so a new track starting also counts.
+        // so a new track starting also counts, and so does the same song jumping back: the artist's
+        // first song can be the one that was playing (asking again would restart it once more).
         return (s) => !!s.state && (
           (s.state.context && s.state.context.uri === arg) ||
-          (!!trackUris(s.state)[0] && trackUris(s.state)[0] !== beforeUri && s.state.paused === false)
+          (!!trackUris(s.state)[0] && trackUris(s.state)[0] !== beforeUri && s.state.paused === false) ||
+          (!!beforeUri && trackUris(s.state)[0] === beforeUri && s.state.paused === false && s.state.position < before.position - 1000)
         );
       default:
         throw new Error(`unknown verify kind: ${kind}`);

@@ -172,7 +172,7 @@ Needs a real Spotify Premium account, a microphone and a computer with a graphic
 | 7 | "Iris, play Stronger" | "Which one?" with options; voice "option two" and tapping both work |
 | 8 | Microphone button | The eye shuts; pressing again opens it |
 | 9 | Full-screen button, wait 3 s, then tap | Eye fills the screen with the song name, cursor hides, tap leaves |
-| 10 | Log out button | Music stops, "Connect Spotify" shows; signing in again works |
+| 10 | Iris menu (top right), Log out of Spotify | Music stops, "Connect Spotify" shows; signing in again works |
 | 11 | The same on a phone | Eye on top, words and controls below, nothing cut off |
 | 12 | Leave it playing for 10 minutes, then say "Iris, pause" | Music never stutters, the fan stays reasonable, and Iris still hears you |
 | 13 | Music at 70% on speakers, say "Iris, pause" five times, playing again in between | Iris hears at least four. Debug info says "Microphone: echo cancelling on" and few "Recognizer stalled" lines |
@@ -205,3 +205,31 @@ Needs a second Spotify Premium account and a second device. Not run yet.
 | 6 | Both keep Iris open for more than an hour, then ask for a song | Both still work without signing in again |
 | 7 | On one computer: log out, Connect Spotify | Spotify shows the account and offers to use another one |
 | 8 | Look at Persons in PostHog | One entry per person, with a code instead of a name |
+
+## iPhone (2026-12-24)
+
+Needs an iPhone and Spotify Premium. Close Iris on every other device first: each open Iris hears you and plays. Not run yet.
+
+| # | Do this | Expect |
+|---|---|---|
+| 1 | Look at the top bar and the player row | "Ready" under "Iris", nothing touches, the whole Spotify logo shows |
+| 2 | "Iris, play Mr. Rager", five times | The Kid Cudi song each time, also when Debug info shows "mr raju" |
+| 3 | Leave it quiet for two minutes, then "Iris, next" | It skips; no "Recognizer stalled" lines in Debug info |
+| 4 | Ten commands in a row over music, without touching the phone | Note how many work. This is the number the fix is about |
+| 5 | Open another app for 20 s, come back, "Iris, pause" | It pauses, without pressing Retry |
+| 6 | "Iris, volume 40" | "Only the side buttons can change the volume on this device." |
+
+## Share (2026-12-24)
+
+Needs a phone with Instagram and WhatsApp, on the hosted Iris (sharing needs https). Not run yet.
+
+| # | Do this | Expect |
+|---|---|---|
+| 1 | Play a song, tap the small iris at the top right | The menu opens; tapping elsewhere closes it |
+| 2 | Share this screen | A picture with this song's eye, colours, name, cover and Spotify's logo |
+| 3 | Share picture, Instagram, Story | The picture fills the screen; no words are under Instagram's buttons |
+| 4 | Share picture, WhatsApp, My status | The same |
+| 5 | Post, Share picture, Instagram, Post | The whole 4:5 picture |
+| 6 | iPhone: Share picture, Save Image | It is in Photos |
+| 7 | Copy song link, then a Link sticker in the story | The sticker opens the song on Spotify |
+| 8 | Close it and say "Iris, next" | Iris still hears you and the eye is there |

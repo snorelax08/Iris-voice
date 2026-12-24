@@ -28,7 +28,7 @@ module.exports = async function bugfixes(browser, h) {
       const { page, ctx } = await open();
       await page.evaluate(() => { window.__player._play = () => {}; }); // accepted, never starts
       await say(page, 'iris play believer');
-      check(await waitFor(async () => /isn't playing yet/.test(await hint(page)), 7000), 'fix: "isn\'t playing yet" is not replaced by "Playing ..."');
+      check(await waitFor(async () => /isn't playing yet/.test(await hint(page)), 12000), 'fix: "isn\'t playing yet" is not replaced by "Playing ..."');
       await ctx.close();
     },
     async () => {

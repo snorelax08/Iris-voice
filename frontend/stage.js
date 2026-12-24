@@ -93,6 +93,7 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = palette.bg;
     Eye.paint(palette, seed);
+    if (window.IrisShare) window.IrisShare.refresh();
   }
   paint(REST);
 
@@ -304,6 +305,19 @@
     new MutationObserver(sync).observe(app, { attributes: true, attributeFilter: ['class'] });
     sync();
   });
+  // The menu opens like an eye (stage.css). Tapping elsewhere, Escape or a choice closes it.
+  function setMenu(open) {
+    $('menu').hidden = !open;
+    $('menuBtn').setAttribute('aria-expanded', String(open));
+  }
+  feature('menu', () => {
+    const wrap = $('menuBtn').parentElement;
+    const isOpen = () => !$('menu').hidden;
+    $('menuBtn').addEventListener('click', () => setMenu(!isOpen()));
+    $('menuShade').addEventListener('click', () => setMenu(false)); // takes the tap, or closing the menu would also tap the eye
+    wrap.addEventListener('focusout', (e) => { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) setMenu(false); });
+    $('shareBtn').addEventListener('click', () => { setMenu(false); window.IrisShare.open(() => S.song); });
+  });
   feature('logout', () => {
     const btn = $('logoutBtn');
     btn.addEventListener('click', async () => {
@@ -343,7 +357,7 @@
 
   // ------------------------------------------------------------ mic pill
   const PILL = {
-    ready: 'Ready', listening: 'Listening', muted: 'Muted', blocked: 'Blocked', 'no-mic': 'No mic', starting: 'Starting'
+    ready: 'Ready', listening: 'Listening', muted: 'Muted', blocked: 'Blocked', 'no-mic': 'No mic', resting: 'Resting', starting: 'Starting'
   };
   function pillState() {
     if (S.phase === 'listening') return 'listening';
@@ -351,6 +365,7 @@
       if (S.reason === 'muted') return 'muted';
       if (S.reason === 'blocked') return 'blocked';
       if (S.reason === 'no-mic') return 'no-mic';
+      if (S.reason === 'resting') return 'resting';
       return 'starting';
     }
     return 'ready';
@@ -411,6 +426,11 @@
     const t = String(text).slice(0, 48);
     setNote('near', `Almost heard: “${t}”. Start with “Iris”.`, 'near', 2, 4000);
   });
+
+  // ------------------------------------------------------------ iPhone: nothing heard after a tap (voice.js)
+  on('iris:unheard', ({ resting }) => setNote('unheard', resting
+    ? 'This phone has stopped passing sound to Iris. She will listen again in about a minute. Closing the browser app and opening it again is quicker.'
+    : 'I didn’t hear anything. Tap and try once more.', 'warn', 5, resting ? 15000 : 5000));
 
   // ------------------------------------------------------------ server waking (B11, app.js)
   on('iris:server', ({ state }) => {
@@ -485,13 +505,16 @@
 
   function showSong(track, art) {
     const name = track.name || '';
-    S.song = Object.assign({ name, artist: (track.artists || []).map((a) => a.name).join(', ') }, splitTitle(name));
+    const id = /^spotify:track:([A-Za-z0-9]+)$/.exec(track.uri || '');
+    const url = id ? `https://open.spotify.com/track/${id[1]}` : '';
+    const album = (track.album && track.album.name) || '';
+    S.song = Object.assign({ name, artist: (track.artists || []).map((a) => a.name).join(', '), album, art, url }, splitTitle(name));
     S.matched = false;
     $('dockArtist').textContent = S.song.artist;
-    $('dockAlbum').textContent = (track.album && track.album.name) || '';
-    const id = /^spotify:track:([A-Za-z0-9]+)$/.exec(track.uri || '');
-    $('spotifyLink').href = id ? `https://open.spotify.com/track/${id[1]}` : 'https://open.spotify.com/';
+    $('dockAlbum').textContent = album;
+    $('spotifyLink').href = url || 'https://open.spotify.com/';
     if (!art) paint(REST);
+    else if (window.IrisShare) window.IrisShare.refresh(); // paint() can come later, when the cover is slow
   }
   // Every song has its own iris: the same song always gets the same one.
   const seedOf = (track) => 1 + [...`${track.name}${track.uri}`].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 97, 7);
@@ -839,7 +862,8 @@
   document.addEventListener('keydown', (e) => {
     try {
       if (e.key !== 'Escape') return;
-      if (body.classList.contains('ambient')) setAmbient(false);
+      if (!$('menu').hidden) { setMenu(false); $('menuBtn').focus(); }
+      else if (body.classList.contains('ambient')) setAmbient(false);
       else if ($('diag') && $('diag').classList.contains('open')) setDrawer(false);
     } catch (err) { warn('esc', err); }
   });
