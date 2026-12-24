@@ -314,9 +314,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (voiceReady) VoiceControl.start();
 
     const onGesture = (e) => {
-      SpotifyController.activate(); // stays on: a replaced player needs a tap of its own
+      // Stays on: a replaced player needs a tap of its own.
+      SpotifyController.activate(e.type === 'click' && !(e.target.closest && e.target.closest('.transport')));
 
       if (
+        (e.type === 'pointerdown' || e.type === 'keydown') && // once per tap
         voiceReady &&
         VoiceControl.isBlocked() &&
         e.target !== micBtn
@@ -327,6 +329,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.addEventListener('pointerdown', onGesture, true);
     window.addEventListener('keydown', onGesture, true);
+    ['touchend', 'click'].forEach((n) => window.addEventListener(n, onGesture, true)); // iPhone: only these allow sound
 
     window.addEventListener('akon:autoplay-blocked', () => {
       if (window.showToast) {
@@ -399,6 +402,10 @@ document.addEventListener('DOMContentLoaded', () => {
         ? SpotifyController.playContext(track.uri)
         : SpotifyController.playTrack(track.uri, track.albumUri));
       const success = await play();
+      if (success === null) { // a pause or another play came first
+        if (pendingPlayback && pendingPlayback.commandId === commandId) pendingPlayback = null;
+        return null;
+      }
 
       // Phase 3: a 204 is not playback. Confirm against the player's own state.
       if (success) {
@@ -411,9 +418,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (!success) {
         // it failed without a word
-        askUser(SpotifyController.isStranded()
-          ? 'Iris lost its connection to Spotify. Reload the page, then ask again.'
-          : `Spotify couldn't start ${track.name}. Try again.`, seq);
+        askUser(orReload(`Spotify couldn't start ${track.name}. Try again.`), seq);
         analytics.capture("playback_failed", {
           command_id: commandId,
           error_code: "play_request_failed",
@@ -593,6 +598,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // its answer. Cleared by the next command, whatever it is.
   let awaiting = null;
 
+  // "Try again" can't help when even a new player didn't get ready.
+  const orReload = (message) => (SpotifyController.isStranded()
+    ? 'Iris lost its connection to Spotify. Reload the page, then ask again.' : message);
+
   function askUser(message, seq, waitFor) {
     if (seq !== commandSeq) return;
     if (waitFor) awaiting = Object.assign({ at: Date.now() }, waitFor);
@@ -691,8 +700,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const before = await SpotifyController.currentState().catch(() => null);
     const ok = await trackCommandAction(commandId, 'discover', () => SpotifyController.playUris(result.tracks.map((t) => t.uri)));
     if (seq !== commandSeq) return;
+    if (ok === null) return; // a pause or another play came first
     if (!ok) {
-      askUser(`Spotify couldn't start the ${result.label} songs. Try again.`, seq);
+      askUser(orReload(`Spotify couldn't start the ${result.label} songs. Try again.`), seq);
       return;
     }
     resolvedUi({ action: 'play', message: result.message, options: [], alternatives: [] });
@@ -774,7 +784,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return outcome.ok && outcome.verified !== false;
     });
     if (outcome && outcome.verified === false) {
-      askUser(`I asked Spotify to ${CONTROL_WORDS[kind]}, but the player doesn't show it. Try again?`, seq);
+      askUser(orReload(`I asked Spotify to ${CONTROL_WORDS[kind]}, but the player doesn't show it. Try again?`), seq);
     }
     return outcome;
   }
