@@ -33,6 +33,9 @@ if (process.env.DATABASE_URL) {
     connectionString: process.env.DATABASE_URL
   });
 
+  // Hosted databases close idle connections; without a listener, pg turns that into a crash.
+  pool.on('error', (err) => console.error('[Iris] Idle database connection closed:', err.message));
+
   const PostgreSQLStore = connectPgSimple(session);
 
   sessionStore = new PostgreSQLStore({

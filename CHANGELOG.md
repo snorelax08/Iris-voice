@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — ready to host (2026-12-24)
+
+- The server no longer crashes when the hosted database closes an idle connection.
+- Song, collection and discovery lookups need a Spotify sign-in, so a stranger who finds the address can't use up the AI key.
+
 ## Unreleased — PostHog key is a setting (2026-12-24)
 
 - The PostHog key is no longer in the code. Set `POSTHOG_KEY` in `.env` (or the host's environment settings); without it no usage events are sent.
