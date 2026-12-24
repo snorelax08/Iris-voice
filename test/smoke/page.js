@@ -153,8 +153,10 @@ module.exports = async function page(browser, h) {
       await p.keyboard.press('Escape');
       check(!(await visible(p, '#menu')) && (await p.evaluate(() => document.activeElement.id)) === 'menuBtn', 'page: Escape closes the menu');
       await p.click('#menuBtn');
-      await p.mouse.click(5, 300);
-      check(!(await visible(p, '#menu')), 'page: so does a click elsewhere');
+      const eye = await p.$eval('#stage', (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+      await p.mouse.click(...eye);
+      await sleep(100);
+      check(!(await visible(p, '#menu')) && await bodyHas(p, 'phase-idle'), 'page: so does a click elsewhere, which does nothing else');
       await p.click('#menuBtn');
       await p.click('#shareBtn');
       check(await ready() && !(await visible(p, '#shareLink')), 'page: Iris itself can be shared before the first song');
@@ -169,9 +171,11 @@ module.exports = async function page(browser, h) {
       check(sent.length === 1 && sent[0].join('|') === 'files|image/jpeg|Iris Believer story.jpg|true', `page: Share hands over one picture (${sent})`);
       await p.click('text=Post');
       check(await waitFor(async () => (await picture()) === '1080x1350', 15000) && await ready(), `page: a post is 1080x1350 (${await picture()})`);
-      await p.evaluate(() => { window.__shareFails = 'AbortError'; });
-      await p.click('#shareGo');
-      check((await text(p, '#shareNote')) === '', 'page: closing the share sheet is not an error');
+      for (const quiet of ['AbortError', 'InvalidStateError']) {
+        await p.evaluate((n) => { window.__shareFails = n; }, quiet);
+        await p.click('#shareGo');
+        check((await text(p, '#shareNote')) === '', `page: closing the share sheet or tapping twice is not an error (${quiet})`);
+      }
       await p.evaluate(() => { window.__shareFails = 'NotAllowedError'; });
       await p.click('#shareGo');
       check(await waitFor(async () => /Save the picture/.test(await text(p, '#shareNote'))), 'page: a share that fails says what to do');
@@ -195,6 +199,26 @@ module.exports = async function page(browser, h) {
       check(m.pic > 150 && m.end <= 568, `page: picture and buttons fit on a small phone (${JSON.stringify(m)})`);
       await shot(p, 'share-320');
       check(state.errors.length === 0, `page: share 2D, no errors ${state.errors.join(' | ')}`);
+      await ctx.close();
+    },
+    async () => { // a cover that never arrives
+      const { page: p, ctx } = await open();
+      await p.route('**/__art/stuck.svg', () => {});
+      await play(p);
+      await p.click('#menuBtn');
+      await p.click('#shareBtn');
+      await waitFor(() => p.isEnabled('#shareSave'), 15000);
+      const NAME = '夜に駆ける夜に駆ける夜に駆ける夜に駆ける夜に駆ける夜に駆ける夜に駆ける夜に駆ける';
+      await p.evaluate((n) => {
+        const f = CanvasRenderingContext2D.prototype.fillText;
+        window.__drawn = [];
+        CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__drawn.push([t, parseFloat(this.font.match(/([\d.]+)px/)[1])]); return f.call(this, t, ...a); };
+        window.__catalog['spotify:track:stuck'] = { name: n, artists: ['YOASOBI'], art: '/__art/stuck.svg' };
+        window.__player._play('spotify:track:stuck');
+      }, NAME);
+      check(await waitFor(async () => (await p.getAttribute('#sharePic', 'alt')).includes(NAME), 15000) && await p.isEnabled('#shareSave'), 'page: a stalled cover does not hold the picture back');
+      const lines = (await p.evaluate(() => window.__drawn)).filter(([t]) => /夜|駆/.test(t));
+      check(lines.length > 1 && lines[0][1] > 60, `page: a name without spaces is broken into big lines (${JSON.stringify(lines[0])})`);
       await ctx.close();
     },
     // ---- choosing

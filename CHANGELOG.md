@@ -8,6 +8,7 @@ Tested offline with a stand-in Spotify and share sheet only; `docs/MANUAL_CHECKS
 - Sharing makes a picture of the Iris screen for a story or status (1080x1920) or a post (1080x1350): the song's eye, its name, the whole cover, artist and Spotify's logo. It is made in the browser and is not uploaded by Iris.
 - "Share picture" opens the device's own share sheet. Where a browser can't share files there is only "Save picture". "Copy song link" copies the Spotify link, for a link sticker.
 - A website can't open Instagram's story editor directly; only installed apps can.
+- Code review of this change, fixed: a slow cover no longer leaves the old picture beside the new song link or holds the picture back for more than 4 s; closing the menu with a tap no longer also taps the eye; Escape closes it in Safari too; tapping Share twice shows no error; names written without spaces (Japanese, Thai) break into lines.
 
 ## Unreleased — iPhone fixes (2026-12-24)
 

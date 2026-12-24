@@ -24,22 +24,33 @@ window.IrisShare = (() => {
     img.crossOrigin = 'anonymous'; // without it the canvas can't be saved
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null); // Spotify allows leaving the cover out
+    setTimeout(() => resolve(null), 4000); // a stalled cover must not hold the picture back
     img.src = src;
   });
 
   // ------------------------------------------------------------ the picture
-  function wrap(g, text, width) {
+  // Where a line may break: at spaces, and between words in scripts that are written without them.
+  const NO_SPACES = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+  function pieces(text) {
+    return text.split(/\s+/).filter(Boolean).flatMap((word) => {
+      const parts = !NO_SPACES.test(word) ? [word]
+        : window.Intl && Intl.Segmenter ? [...new Intl.Segmenter(undefined, { granularity: 'word' }).segment(word)].map((s) => s.segment) : [...word];
+      return parts.map((p, i) => (i ? p : ` ${p}`)); // a leading space = there was one in the name
+    });
+  }
+  function wrap(g, parts, width) {
     const lines = [];
-    for (const word of text.split(/\s+/).filter(Boolean)) {
-      if (g.measureText(word).width > width) return null;
+    for (const part of parts) {
+      if (g.measureText(part.trim()).width > width) return null;
       const last = lines[lines.length - 1];
-      if (last !== undefined && g.measureText(`${last} ${word}`).width <= width) lines[lines.length - 1] = `${last} ${word}`;
-      else lines.push(word);
+      if (last !== undefined && g.measureText(last + part).width <= width) lines[lines.length - 1] = last + part;
+      else lines.push(part.trim());
     }
     return lines;
   }
   // The same idea as fit() in stage.js. Widths are the CSS keywords because Safari's canvas has no fontStretch.
   function fitTitle(g, text, width, height) {
+    const parts = pieces(text);
     let best = null;
     for (const [stretch, pct] of [['expanded', 125], ['semi-expanded', 112.5], ['normal', 100], ['semi-condensed', 87.5], ['condensed', 75]]) {
       let lo = 20;
@@ -48,7 +59,7 @@ window.IrisShare = (() => {
       for (let i = 0; i < 9; i++) {
         const size = (lo + hi) / 2;
         g.font = `700 ${stretch} ${size}px ${FONT}`;
-        const l = wrap(g, text, width);
+        const l = wrap(g, parts, width);
         if (l && l.length * size * 0.92 <= height) { lo = size; lines = l; } else hi = size;
       }
       const score = lo * Math.pow(pct, 0.62);
@@ -144,6 +155,7 @@ window.IrisShare = (() => {
   const link = $('shareLink');
   const note = $('shareNote');
   let current = () => null; // the song on the page, from stage.js
+  let song = null; // the one in the picture
   let format = 'story';
   let file = null;
   let url = '';
@@ -154,7 +166,7 @@ window.IrisShare = (() => {
   async function refresh() {
     if (!dialog.open) return;
     const id = ++drawing;
-    const song = current();
+    song = current();
     file = null;
     go.disabled = save.disabled = true;
     note.textContent = '';
@@ -197,7 +209,7 @@ window.IrisShare = (() => {
     try {
       await navigator.share({ files: [file] }); // only the file: with a link beside it some apps drop the picture
     } catch (err) {
-      if (err.name === 'AbortError') return; // closed without sharing
+      if (err.name === 'AbortError' || err.name === 'InvalidStateError') return; // closed without sharing, or already open
       console.warn('[Iris share]', err);
       note.textContent = 'Sharing did not open. Save the picture and add it from your photos.';
       save.hidden = false;
@@ -211,7 +223,7 @@ window.IrisShare = (() => {
   });
   link.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(current().url);
+      await navigator.clipboard.writeText(song.url);
       link.textContent = 'Song link copied';
     } catch (err) { note.textContent = 'The link could not be copied.'; }
   });
