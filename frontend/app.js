@@ -307,7 +307,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (VoiceControl.isEnabled()) {
         VoiceControl.stop();
       } else {
-        VoiceControl.start();
+        VoiceControl.start(); // while an iPhone's microphone rests, this only says so
       }
     });
 

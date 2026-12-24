@@ -195,21 +195,24 @@ async function resolveSong(input, deps) {
   }
 
   // Nothing fits the words as written: try the last word as an English "-er". Only a song with
-  // exactly that title counts. Two words or more play; a single word is only offered.
+  // exactly that title counts. A title of two words or more plays; a single word is only offered.
   const spelled = result ? null : soundsLikeEr(req);
   if (spelled) {
     const sTrace = { queries: [], errors: [] };
-    const s = await searchAndRank(parseSongRequest(spelled, { source: 'llm' }), search, sTrace).catch((err) => {
+    // "mr raju remix" still wants the remix.
+    const again = { ...parseSongRequest(spelled, { source: 'llm' }), versionWanted: req.versionWanted, allowJunk: req.allowJunk };
+    const s = await searchAndRank(again, search, sTrace).catch((err) => {
       trace.errors.push(`"${spelled}": ${err.message}`);
       return null;
     });
     trace.queries.push(...sTrace.queries);
-    if (s && s.decision.action === 'play' && s.decision.best.details.titleSim >= 0.98) {
-      const track = formatTrack(s.decision.best);
+    const hit = s && pickBestTrack(s.ranked.filter((r) => r.details.exact), again);
+    if (hit && hit.action === 'play') {
+      const track = formatTrack(hit.best);
       const others = decision.options.map(formatTrack);
-      result = spelled.includes(' ')
-        ? { action: 'play', track, alternatives: others.slice(0, 2), confidence: s.decision.confidence }
-        : { action: 'choose', options: dedupeOptions([track, ...others]), confidence: s.decision.confidence };
+      result = hit.best.details.titleWords > 1
+        ? { action: 'play', track, alternatives: others.slice(0, 2), confidence: hit.confidence }
+        : { action: 'choose', options: dedupeOptions([track, ...others]), confidence: hit.confidence };
       source = 'sounds-like';
       trace.soundsLike = spelled;
       trace.top = [...sTrace.top.slice(0, 1), ...trace.top];

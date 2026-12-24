@@ -331,7 +331,8 @@ const SpotifyController = (() => {
     let res = await attempt();
     if (!(res.ok || res.status === 204 || res.status === 202)) {
       log(`Play context failed (status ${res.status}) — retrying once`, 'warn');
-      await sleep(500);
+      if (res.status === 404) await reviveDevice();
+      else await sleep(500);
       res = await attempt();
     }
     const ok = res.ok || res.status === 204 || res.status === 202;
@@ -352,7 +353,8 @@ const SpotifyController = (() => {
     let res = await attempt();
     if (!(res.ok || res.status === 204 || res.status === 202)) {
       log(`Play queue failed (status ${res.status}) — retrying once`, 'warn');
-      await sleep(500);
+      if (res.status === 404) await reviveDevice();
+      else await sleep(500);
       res = await attempt();
     }
     const ok = res.ok || res.status === 204 || res.status === 202;

@@ -46,6 +46,8 @@ const cases = [
   ['play track: wrong song', ['play_track', B, st(A), [snap(st(A))]], false],
   ['play context: album context reported', ['play_context', 'spotify:album:x', st(A), [snap(st(B, { context: { uri: 'spotify:album:x' } }))]], true],
   ['play context: artist, new track started', ['play_context', 'spotify:artist:y', st(A), [snap(st(B))]], true],
+  ['play context: artist, the song that was playing starts over', ['play_context', 'spotify:artist:y', st(A, { position: 60000 }), [snap(st(A, { position: 900 }))]], true],
+  ['play context: the old song just goes on', ['play_context', 'spotify:artist:y', st(A, { position: 60000 }), [snap(st(A, { position: 61000 }))]], false],
   ['play context: nothing changed', ['play_context', 'spotify:artist:y', st(A), [snap(st(A))]], false],
   ['no player state at all', ['pause', null, null, [{ state: null, volume: null }]], false]
 ];
