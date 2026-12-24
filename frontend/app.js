@@ -313,11 +313,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (voiceReady) VoiceControl.start();
 
-    const onFirstGesture = (e) => {
-      if (SpotifyController.activate()) {
-        window.removeEventListener('pointerdown', onFirstGesture, true);
-        window.removeEventListener('keydown', onFirstGesture, true);
-      }
+    const onGesture = (e) => {
+      SpotifyController.activate(); // stays on: a replaced player needs a tap of its own
 
       if (
         voiceReady &&
@@ -328,8 +325,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     };
 
-    window.addEventListener('pointerdown', onFirstGesture, true);
-    window.addEventListener('keydown', onFirstGesture, true);
+    window.addEventListener('pointerdown', onGesture, true);
+    window.addEventListener('keydown', onGesture, true);
 
     window.addEventListener('akon:autoplay-blocked', () => {
       if (window.showToast) {
@@ -413,7 +410,10 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       if (!success) {
-        askUser(`Spotify couldn't start ${track.name}. Try again.`, seq); // it failed without a word
+        // it failed without a word
+        askUser(SpotifyController.isStranded()
+          ? 'Iris lost its connection to Spotify. Reload the page, then ask again.'
+          : `Spotify couldn't start ${track.name}. Try again.`, seq);
         analytics.capture("playback_failed", {
           command_id: commandId,
           error_code: "play_request_failed",

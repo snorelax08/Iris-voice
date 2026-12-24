@@ -70,18 +70,56 @@ module.exports = async function phone(browser, h) {
     },
     ...[['believer', 'spotify:track:believer'], ['some coldplay', 'spotify:artist:coldplay'], ['some jazz', 'spotify:track:disc0']].map(([what, uri]) => async () => {
       const { page, ctx } = await open(393, IPHONE);
-      // The phone's player lost its connection: 404 until it connects again.
+      // The page slept and Spotify dropped the player: 404 for that device from then on (real log).
+      await page.evaluate(() => { window.__dead.push('fake-device'); });
+      await say(page, `iris play ${what}`);
+      check(await waitFor(async () => (await playing(page)) === uri, 6000), `phone: a lost Spotify player is replaced and plays (${what})`);
+      await ctx.close();
+    }),
+    async () => {
+      const { page, ctx } = await open(393, IPHONE);
+      await say(page, 'iris play believer');
+      await waitFor(async () => (await playing(page)) === 'spotify:track:believer');
+      await waitFor(() => bodyHas(page, 'phase-idle'), 8000);
+      await say(page, 'iris pause');
+      await waitFor(() => page.evaluate(() => window.__player.state.paused));
       await page.evaluate(() => {
         const p = window.__player;
-        const before = p.calls.filter((c) => c === 'connect').length;
-        const real = window.fetch;
-        window.fetch = (u, o) => (/\/me\/player\/play/.test(String(u)) && p.calls.filter((c) => c === 'connect').length === before
-          ? Promise.resolve(new Response('{"error":"Device not found"}', { status: 404 })) : real(u, o));
+        p._set({ position: 61000 });
+        window.__dead.push('fake-device');
+        p.resume = () => Promise.resolve(); // says yes, does nothing
       });
-      await say(page, `iris play ${what}`);
-      check(await waitFor(async () => (await playing(page)) === uri, 6000), `phone: a lost Spotify player is connected again and plays (${what})`);
+      await say(page, 'iris resume');
+      check(await waitFor(async () => (await page.evaluate(() => window.__player.id)) === 'fake-device-2' && (await playing(page)) === 'spotify:track:believer', 8000), 'phone: "resume" on a lost player goes on with the song on a new one');
+      const body = await page.evaluate(() => window.__plays[window.__plays.length - 1]);
+      check(body.position_ms === 61000, `phone: and from where it was (${JSON.stringify(body)})`);
+      const taps = () => page.evaluate(() => window.__player.calls.filter((c) => c === 'activateElement').length);
+      await page.mouse.click(5, 300); await page.mouse.click(5, 300);
+      check((await taps()) === 1, 'phone: the new player gets its own tap for sound, once');
       await ctx.close();
-    })
+    },
+    async () => {
+      const { page, ctx } = await open(393, IPHONE);
+      const hide = (on) => page.evaluate((h) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, on);
+      const id = () => page.evaluate(() => window.__player.id);
+      const later = (ms) => page.evaluate((m) => { const real = Date.now; Date.now = () => real() + m; }, ms);
+      await hide(true); await later(60000); await hide(false); await h.sleep(2200);
+      check((await id()) === 'fake-device', 'phone: back after a minute, a player that still works is kept');
+      await page.evaluate(() => window.__dead.push('fake-device'));
+      await hide(true); await later(60000); await hide(false);
+      check(await waitFor(async () => (await id()) === 'fake-device-2', 5000), 'phone: back after a minute, a dropped player is replaced before any command');
+      await ctx.close();
+    },
+    async () => {
+      const { page, ctx } = await open(393, IPHONE);
+      await page.evaluate(() => { window.__dead.push('fake-device'); window.__noNewPlayer = true; });
+      await say(page, 'iris play believer');
+      check(await waitFor(async () => /Reload the page/.test(await text(page, '#matchHint')), 16000), 'phone: if even a new player fails, Iris says to reload');
+      await ctx.close();
+    }
   ];
   const queue = scenarios.slice();
   await Promise.all([0, 1, 2].map(async () => { while (queue.length) await queue.shift()(); }));
