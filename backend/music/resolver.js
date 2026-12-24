@@ -13,6 +13,7 @@ const { normalize } = require('./text');
 const { extractIntent } = require('../../shared/intent');
 
 const BATCH = 3;
+const CLEARLY_BETTER = 0.15; // how far another hearing's exact title must beat a loose match
 
 function formatTrack(entry) {
   const t = entry.track;
@@ -70,6 +71,19 @@ async function searchAndRank(req, search, trace, lyricsOn) {
     // with "quesaria" as another reading tied with the song "Que Sería" (real voice, 2026-12-23).
     ranked = scoreTracks(first, entries);
     decision = pickBestTrack(ranked, first);
+    // But a loose match for the first reading does not beat the exact title of another one: "bilivar"
+    // played "Bolívar Predestinado" although the on-device recognizer had "believer" (real log,
+    // 2026-12-24). One at a time, best reading first: pooled, a lower "beli" ties with "believer".
+    const loose = decision.action !== 'play' || !decision.best.details.exact;
+    for (const alt of loose && !req.lyric ? req.readings.filter((r) => r.label === 'asr_alt') : []) {
+      const other = scoreTracks({ ...req, readings: [alt] }, entries);
+      const d = pickBestTrack(other, req);
+      if (d.action === 'play' && d.best.details.exact && d.confidence - decision.confidence >= CLEARLY_BETTER) {
+        ranked = other;
+        decision = d;
+        break;
+      }
+    }
     if (decision.action !== 'play') {
       ranked = scoreTracks(req, entries);
       decision = pickBestTrack(ranked, req);

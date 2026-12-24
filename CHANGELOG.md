@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — "Believer" played as "Bolívar" (2026-12-24)
+
+From a real laptop log: on-device recognition heard "play believer", the online one "play bilivar", and Iris played "Bolívar Predestinado". Tested with a stand-in Spotify search only.
+
+- The online spelling still counts first, because it gets Hindi titles right. When it finds only a loose match, a song with exactly the title that another hearing has now wins, if it scores clearly higher.
+- The hearings are tried one by one, on-device first, so a lower guess ("play beli") doesn't tie with "Believer".
+
 ## Unreleased — the new player was lost too (2026-12-24)
 
 From a real iPhone log on the hosted Iris (Safari, about 8 minutes after a song): Iris made a new player, it said "ready", and Spotify answered "Device not found" (404) for every play on it. Tested with a fake Spotify that now fails the same way; the real one is in `docs/MANUAL_CHECKS.md` "iPhone", row 7.
