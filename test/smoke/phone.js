@@ -157,7 +157,20 @@ module.exports = async function phone(browser, h) {
       await page.evaluate(() => { const p = window.__player; p._set({ paused: true, position: 5000 }); p.resume = () => Promise.resolve(); window.__drop(); window.__deadForGood = true; });
       await say(page, 'iris resume');
       check(await waitFor(async () => /Reload the page/.test(await text(page, '#matchHint')), 16000), 'phone: new players that Spotify does not know end in "Reload the page", not in "Try again?"');
-      await page.evaluate(() => { window.__deadForGood = false; });
+      check((await page.evaluate(() => document.querySelectorAll('iframe[src*="sdk.scdn.co"]').length)) === 0, 'phone: no player that Spotify may still find is left behind');
+      // "Resume", then "pause" while the new player is being made: the pause is the newer one.
+      await page.evaluate(() => { window.__deadForGood = false; window.__noList = true; window.__plays = []; });
+      const resumed = page.evaluate(() => SpotifyController.control('resume'));
+      await h.sleep(500);
+      const at = Date.now();
+      const paused = await page.evaluate(() => SpotifyController.control('pause'));
+      check(paused.verified === null && Date.now() - at < 500, `phone: a pause while the player is being made is done at once (${JSON.stringify(paused)})`);
+      check(!(await page.evaluate(() => !!SpotifyController.getDeviceId() && window.__plays.length)), 'phone: a new player is not used while Spotify gives no list of devices');
+      await page.evaluate(() => { window.__noList = false; });
+      const r1 = await resumed;
+      await h.sleep(300);
+      check(r1.verified === null && (await page.evaluate(() => window.__plays.length)) === 0, `phone: and the older "resume" does not start the music after it (${JSON.stringify(r1)})`);
+      await page.evaluate(() => { const p = window.__player; p.resume = () => Promise.resolve(); });
       await waitFor(() => bodyHas(page, 'phase-idle'), 8000);
       await say(page, 'iris resume');
       check(await waitFor(async () => (await playing(page)) === 'spotify:track:believer', 8000), 'phone: and the next "resume" tries again and goes on with the song');
