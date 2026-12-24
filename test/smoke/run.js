@@ -93,6 +93,7 @@ async function newPage(browser, { loggedIn = true, viewport = { width: 1440, hei
   await page.route('**/*', async (route) => {
     const req = route.request();
     const url = new URL(req.url());
+    if (url.pathname === '/embedded/index.html') return route.fulfill({ contentType: 'text/html', body: '' });
     if (url.hostname === 'sdk.scdn.co') return route.fulfill({ contentType: 'application/javascript', body: 'window.__installFakeSdk();' });
     if (url.origin !== ORIGIN) return route.abort();
     const p = url.pathname;
