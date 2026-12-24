@@ -28,6 +28,10 @@
  *       250 ms minimum restart delay. Only a real permission denial keeps the mic off.
  *  - B8 listenNow() / cancelListening(): tap-to-talk with no wake word.
  *
+ * iPhone and iPad (IOS below): on iOS 27 a recognition session that is cut off with stop() or
+ * abort() leaves the next ones deaf for about a minute (WebKit bug 321436). So there Iris lets
+ * a session run, reads commands from the text as it appears, and never restarts it on a guess.
+ *
  * Works best in Chrome/Edge (desktop). Safari/Firefox support is limited.
  */
 const VoiceControl = (() => {
@@ -76,6 +80,9 @@ const VoiceControl = (() => {
   const WATCHDOG_EVERY_MS = 5000;
   const DEAF_MS = 4000;          // a voice in our microphone but no words for this long -> Chrome is stuck
   const DEAF_REST_MS = 15000;    // at most one restart for that reason per this interval
+  const IOS = !!window.IRIS_IOS;
+  const REST_MS = 60000;         // iPhone: a deaf recognizer hears again after 45-90 s without a session
+  const REPEAT_MS = 500;         // a second final this soon, never seen as interim text, is the first one again
   const MISS_LOG_MS = 1500;      // B3: at most one "no wake word" log line per this interval
 
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -127,6 +134,15 @@ const VoiceControl = (() => {
   let build = null;             // makes a fresh recognizer (set by init)
   let local = false;            // use Chrome's on-device recognizer
   let localAborts = 0;          // on-device sessions aborted in a row, without a word
+  let spent = null;             // iPhone: { idx, words } the part of an open utterance already dealt with
+  let latest = { idx: -1, words: 0 }; // the newest text: its result index and how many words it has
+  let lastFinal = { idx: -1, at: -1e9 };
+  let tapAt = 0;                // iPhone: when the user tapped to talk, until words arrive
+  let emptyTaps = 0;            // taps in a row after which the recognizer sent nothing at all
+  let resting = false;          // iPhone: no session on purpose, so that it can hear again
+  let hiddenWait = false;       // the browser refused the microphone because the page is not on screen
+  let worked = false;           // a session has had sound since the page loaded
+  let refusals = 0;
   const noted = new Set();      // recognizer conditions already logged since words last arrived
 
   const dlog = (msg, level) => window.AkonDebug && window.AkonDebug.log(msg, level);
@@ -175,6 +191,9 @@ const VoiceControl = (() => {
         sessionHadError = false;
         running = true;
         localUtt = { idx: -1, at: 0 }; // result indices restart with every session
+        spent = null;
+        latest = { idx: -1, words: 0 };
+        lastFinal = { idx: -1, at: -1e9 };
         startEar();
         everStarted = true;
         touch();
@@ -187,6 +206,8 @@ const VoiceControl = (() => {
         // harness: it arrived after audio-capture and cancelled the recovery).
         if (!enabled) return;
         recovering = false;
+        worked = true;
+        refusals = 0;
         if (captureFails) {
           captureFails = 0;
           blocked = false;
@@ -216,6 +237,15 @@ const VoiceControl = (() => {
             micRefused = true;
             closeMic();
             dlog(`Recognizer refused the echo-cancelled microphone (${event.error}); using its own`, 'warn');
+            return;
+          }
+          // Safari refuses while the page is not on screen, and sends no end event after it: this
+          // left Iris off after a look at another app. It is no refusal by the user.
+          if (document.hidden) { hiddenWait = true; running = false; return; }
+          if (IOS && worked && refusals++ < 2) {
+            running = false;
+            restartDelay = 1000;
+            scheduleRestart();
             return;
           }
           // Hands-free can't override a browser mic refusal. Stay off (no restart loop)
@@ -505,7 +535,8 @@ const VoiceControl = (() => {
   // the argument; without a track the recognizer opens the microphone itself, as before.
   function openMic() {
     const md = window.navigator && window.navigator.mediaDevices;
-    if (micRefused || !flag('echoCancel', true) || !md || !md.getUserMedia) return null;
+    // iPhone: its recognizer can't take our track, and two captures at once mute one of them.
+    if (IOS || micRefused || !flag('echoCancel', true) || !md || !md.getUserMedia) return null;
     if (mic && mic.readyState === 'live') return null;
     const ask = ++micAsk;
     micPending = ask;
@@ -556,7 +587,7 @@ const VoiceControl = (() => {
     restartTimer = setTimeout(async () => {
       // Whoever asked for the microphone starts the session. Starting now, at page load, left Iris
       // without echo cancelling and without the online recognizer.
-      if (!enabled || running || micPending) return;
+      if (!enabled || running || micPending || hiddenWait) return;
       // The track ends when the device goes away (unplugged, Bluetooth): get another one.
       if (mic && mic.readyState !== 'live') {
         const ask = openMic();
@@ -581,6 +612,9 @@ const VoiceControl = (() => {
   // device switches). If nothing at all has happened for STALL_MS, abort and restart it.
   function startWatchdog() {
     clearTimeout(watchdogTimer);
+    // iPhone: no events is what a quiet room looks like there, and each restart made it deaf again
+    // (real log, 2026-12-24: "stalled" every 30 s). A tap finds a deaf recognizer, see noWords().
+    if (IOS) return;
     watchdogTimer = setTimeout(function check() {
       if (!enabled) return;
       // Not before the first real session: Chrome may be showing the permission prompt.
@@ -619,6 +653,48 @@ const VoiceControl = (() => {
     }, DEAF_MS);
   }
   window.addEventListener('iris:talking', onTalking);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !hiddenWait) return;
+    hiddenWait = false;
+    if (!enabled) return;
+    restartDelay = MIN_RESTART_MS;
+    scheduleRestart();
+  });
+
+  // iPhone: a tap to talk ended without a word from the recognizer. Once can be a user who
+  // said nothing. Twice in a row it is deaf, and only time without a session brings it back.
+  function noWords() {
+    if (++emptyTaps < 2) { emit('iris:unheard', { resting: false }); return false; }
+    emptyTaps = 0;
+    dlog(`The phone sends Iris no sound - resting the microphone for ${REST_MS / 1000} s`, 'warn');
+    enabled = false;
+    resting = true;
+    clearTimers();
+    spent = null;
+    pending = null;
+    wakeIdx = -1;
+    try { recognition.abort(); } catch (e) { /* ignore */ }
+    clearTimeout(recoverTimer);
+    recoverTimer = setTimeout(() => { if (resting) start(); }, REST_MS);
+    setPhase('off', { reason: 'resting' });
+    emit('iris:unheard', { resting: true });
+    return true;
+  }
+
+  // iPhone: the words so far are dealt with, but the utterance stays open in the recognizer.
+  function spend() {
+    if (IOS && latest.idx >= 0) spent = { idx: latest.idx, words: latest.words };
+  }
+
+  // -> the part of this utterance that is new, or '' (iPhone, after spend())
+  function unspent(text, idx) {
+    if (!spent || spent.idx !== idx) return text;
+    const tail = text.split(/\s+/).slice(spent.words).join(' ');
+    if (!tail || (awake() && wakeIdx !== idx)) return tail; // after a tap, any words count
+    const m = WAKE_RE.exec(tail); // "... kid kodi iris pause": only a new "Iris" counts
+    return m ? tail.slice(m.index) : '';
+  }
 
   function clearTimers() {
     clearTimeout(settleTimer);
@@ -831,13 +907,16 @@ const VoiceControl = (() => {
     phaseTimer = setTimeout(() => {
       if (phase === 'listening') {
         windowUntil = 0;
+        if (tapAt && noWords()) return;
+        tapAt = 0;
         // A bare wake word still open in the recognizer (music can hold an utterance open)
         // must not re-trigger later with whatever is heard next in that same utterance.
         // Nothing new was recognized for the whole window, so discarding it is safe.
         if (pending && !pending.cmd) {
           pending = null;
           wakeIdx = -1;
-          if (enabled && recognition) { try { recognition.abort(); } catch (e) { /* ignore */ } }
+          spend();
+          if (enabled && recognition && !IOS) { try { recognition.abort(); } catch (e) { /* ignore */ } }
         }
         setPhase('idle');
       }
@@ -869,6 +948,11 @@ const VoiceControl = (() => {
     if (!enabled || !pending || !pending.cmd || !recognition) return; // B4: never for a bare wake
     dlog('Closing the utterance (no pause detected)');
     const p = pending;
+    if (IOS) { // stop() would leave the next sessions deaf: use the words as they are
+      spend();
+      handleFinal([p.text], p.idx);
+      return;
+    }
     try { recognition.stop(); } catch (e) { /* ignore */ }
     if (pending !== p) return; // the final text came at once
     // The on-device recognizer showed "pause" and then never sent a final (SEBAS, 2026-12-23):
@@ -891,17 +975,27 @@ const VoiceControl = (() => {
     deafTimer = null;
     localAborts = 0;
     noted.clear();
+    emptyTaps = 0;
+    tapAt = 0;
     recovering = false; // results flowing = the recognizer is truly back
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const res = event.results[i];
       if (res.isFinal) {
         const transcripts = [];
         for (let k = 0; k < res.length; k++) {
-          transcripts.push(String(res[k].transcript || '').trim().toLowerCase());
+          transcripts.push(unspent(String(res[k].transcript || '').trim().toLowerCase(), i));
         }
-        handleFinal(transcripts, i);
+        // Safari can send the same final twice, as two results: "play mr rager" ran twice within
+        // 13 ms and the two plays got in each other's way (usage data, 2026-12-24).
+        const repeat = IOS && i === lastFinal.idx + 1 && latest.idx !== i && Date.now() - lastFinal.at < REPEAT_MS;
+        latest = { idx: i, words: 0 };
+        lastFinal = { idx: i, at: Date.now() };
+        if (repeat || (IOS && !transcripts[0])) continue; // sent twice, or nothing new in it
+        handleFinal(IOS ? transcripts.filter(Boolean) : transcripts, i);
       } else {
-        handleInterim(String((res[0] && res[0].transcript) || '').trim().toLowerCase(), i);
+        const raw = String((res[0] && res[0].transcript) || '').trim().toLowerCase();
+        latest = { idx: i, words: raw ? raw.split(/\s+/).length : 0 };
+        handleInterim(unspent(raw, i), i);
       }
     }
   }
@@ -1081,6 +1175,8 @@ const VoiceControl = (() => {
     if (!recognition) return false;
     enabled = true;
     blocked = false;
+    resting = false;
+    hiddenWait = false;
     recovering = !!quiet;
     everStarted = false;
     restartDelay = 0;
@@ -1111,6 +1207,7 @@ const VoiceControl = (() => {
   // Manual mute. abort() (not stop()) so half-heard speech is discarded, not executed.
   function stop() {
     enabled = false;
+    resting = false;
     recovering = false;
     clearTimers();
     clearTimeout(recoverTimer);
@@ -1131,8 +1228,11 @@ const VoiceControl = (() => {
   // command window, and takes the next sentence as the command with no wake word.
   function listenNow() {
     if (!recognition) return false;
+    if (resting) { emit('iris:unheard', { resting: true }); return true; } // starting early would keep it deaf
     if (!enabled) start();
     windowUntil = 0;
+    spend();
+    tapAt = IOS ? Date.now() : 0;
     enterListening({ reason: 'manual' });
     dlog('Listening (tap) — say the command');
     return true;
@@ -1145,6 +1245,8 @@ const VoiceControl = (() => {
     clearTimeout(settleTimer);
     clearTimeout(capTimer);
     capTimer = null;
+    tapAt = 0;
+    spend();
     pending = null;
     wakeIdx = -1;
     if (phase === 'listening') { dlog('Listening cancelled'); setPhase('idle', { reason: 'cancelled' }); }

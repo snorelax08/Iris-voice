@@ -342,7 +342,7 @@
 
   // ------------------------------------------------------------ mic pill
   const PILL = {
-    ready: 'Ready', listening: 'Listening', muted: 'Muted', blocked: 'Blocked', 'no-mic': 'No mic', starting: 'Starting'
+    ready: 'Ready', listening: 'Listening', muted: 'Muted', blocked: 'Blocked', 'no-mic': 'No mic', resting: 'Resting', starting: 'Starting'
   };
   function pillState() {
     if (S.phase === 'listening') return 'listening';
@@ -350,6 +350,7 @@
       if (S.reason === 'muted') return 'muted';
       if (S.reason === 'blocked') return 'blocked';
       if (S.reason === 'no-mic') return 'no-mic';
+      if (S.reason === 'resting') return 'resting';
       return 'starting';
     }
     return 'ready';
@@ -410,6 +411,11 @@
     const t = String(text).slice(0, 48);
     setNote('near', `Almost heard: “${t}”. Start with “Iris”.`, 'near', 2, 4000);
   });
+
+  // ------------------------------------------------------------ iPhone: nothing heard after a tap (voice.js)
+  on('iris:unheard', ({ resting }) => setNote('unheard', resting
+    ? 'This phone has stopped passing sound to Iris. She will listen again in about a minute. Closing the browser app and opening it again is quicker.'
+    : 'I didn’t hear anything. Tap and try once more.', 'warn', 5, resting ? 15000 : 5000));
 
   // ------------------------------------------------------------ server waking (B11, app.js)
   on('iris:server', ({ state }) => {

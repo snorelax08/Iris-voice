@@ -171,6 +171,19 @@ function parseSongRequest(rawQuery, opts = {}) {
 }
 
 /**
+ * English "-er" written the way it sounds in India: "mr rager" arrived as "mr raju" (real log,
+ * 2026-12-24), and Spotify's search for that never returns the song. -> the last word turned back
+ * ("mr rager"), or null.
+ */
+function soundsLikeEr(req) {
+  const toks = req.readings[0] && req.readings[0].title;
+  if (!toks || req.lyric) return null;
+  const m = /^(\w{2,})[aou]$/.exec(toks[toks.length - 1]);
+  if (!m) return null;
+  return [...toks.slice(0, -1), m[1].replace(/j$/, 'g') + 'er'].join(' ');
+}
+
+/**
  * Ordered, de-duplicated Spotify query strings. Most specific first; the resolver
  * runs them in small parallel batches and stops as soon as it is confident.
  */
@@ -200,4 +213,4 @@ function buildSearchQueries(req) {
   return out.slice(0, 8);
 }
 
-module.exports = { cleanQuery, parseSongRequest, buildSearchQueries, VERSION_RE, JUNK_WORDS };
+module.exports = { cleanQuery, parseSongRequest, buildSearchQueries, soundsLikeEr, VERSION_RE, JUNK_WORDS };
