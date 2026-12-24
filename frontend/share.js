@@ -1,0 +1,220 @@
+/**
+ * Iris: the picture you share, and the dialog around it. Opened from the menu in stage.js.
+ *
+ * The picture is the Iris screen set again for a story (9:16) or a post (4:5): the same eye, big
+ * name and cover, without buttons. It is made on this device and goes nowhere until you share it.
+ *
+ * Spotify's design rules apply to it too: the whole cover, nothing on top of it, the song and
+ * artist as Spotify writes them, and Spotify's logo. "Copy song link" is the link back to the song.
+ */
+window.IrisShare = (() => {
+  const $ = (id) => document.getElementById(id);
+  const FONT = '"Anek Latin", "Anek Devanagari", system-ui, sans-serif';
+  const SIDE = 84;
+  // `foot` is the lowest line of words. In a story, Instagram and WhatsApp cover about 250 px at the
+  // top and bottom with their own buttons, so only the eye and the skin go there.
+  const FORMATS = {
+    story: { w: 1080, h: 1920, eyeY: 650, R: 480, foot: 1664, cover: 220 },
+    post: { w: 1080, h: 1350, eyeY: 400, R: 390, foot: 1276, cover: 180 }
+  };
+
+  const loadImage = (src) => new Promise((resolve) => {
+    if (!src) { resolve(null); return; }
+    const img = new Image();
+    img.crossOrigin = 'anonymous'; // without it the canvas can't be saved
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null); // Spotify allows leaving the cover out
+    img.src = src;
+  });
+
+  // ------------------------------------------------------------ the picture
+  function wrap(g, text, width) {
+    const lines = [];
+    for (const word of text.split(/\s+/).filter(Boolean)) {
+      if (g.measureText(word).width > width) return null;
+      const last = lines[lines.length - 1];
+      if (last !== undefined && g.measureText(`${last} ${word}`).width <= width) lines[lines.length - 1] = `${last} ${word}`;
+      else lines.push(word);
+    }
+    return lines;
+  }
+  // The same idea as fit() in stage.js. Widths are the CSS keywords because Safari's canvas has no fontStretch.
+  function fitTitle(g, text, width, height) {
+    let best = null;
+    for (const [stretch, pct] of [['expanded', 125], ['semi-expanded', 112.5], ['normal', 100], ['semi-condensed', 87.5], ['condensed', 75]]) {
+      let lo = 20;
+      let hi = 230;
+      let lines = null;
+      for (let i = 0; i < 9; i++) {
+        const size = (lo + hi) / 2;
+        g.font = `700 ${stretch} ${size}px ${FONT}`;
+        const l = wrap(g, text, width);
+        if (l && l.length * size * 0.92 <= height) { lo = size; lines = l; } else hi = size;
+      }
+      const score = lo * Math.pow(pct, 0.62);
+      if (lines && (!best || score > best.score)) best = { score, size: lo, lines, font: `700 ${stretch} ${lo}px ${FONT}` };
+    }
+    return best;
+  }
+  function line(g, text, x, y, width) { // one line, shortened if it has to be
+    let t = text;
+    while (t && g.measureText(t === text ? t : `${t}…`).width > width) t = t.slice(0, -1).trimEnd();
+    g.fillText(t === text ? t : `${t}…`, x, y);
+  }
+
+  async function draw(song, format) {
+    const f = FORMATS[format];
+    const [cover, logo] = await Promise.all([
+      loadImage(song && song.art),
+      loadImage(song && 'spotify-logo.png'),
+      document.fonts ? document.fonts.load(`700 80px ${FONT}`).catch(() => {}) : null
+    ]);
+    const css = getComputedStyle(document.documentElement);
+    const bg = css.getPropertyValue('--bg').trim();
+    const ink = css.getPropertyValue('--ink').trim();
+    const c = document.createElement('canvas');
+    c.width = f.w;
+    c.height = f.h;
+    const g = c.getContext('2d');
+    const width = f.w - SIDE * 2;
+    const title = song ? song.main : 'Say “Iris”';
+
+    // The eye. A long name gets more room, as on the page.
+    const R = f.R * (title.length > 26 ? 0.8 : 1);
+    const x = f.w * 0.6;
+    const y = f.eyeY - (f.R - R);
+    g.fillStyle = bg;
+    g.fillRect(0, 0, f.w, f.h);
+    const eye = window.IrisEye && window.IrisEye.still(f.w, f.h, x, y, R);
+    if (eye) g.drawImage(eye, 0, 0);
+    else { // the 2D eye, blended the way stage.css does it
+      g.globalCompositeOperation = 'screen';
+      g.drawImage($('irisCanvas'), x - R * 1.08, y - R * 1.08, R * 2.16, R * 2.16);
+      g.globalCompositeOperation = 'source-over';
+    }
+
+    // From the bottom up: Iris and Spotify, cover and artist, then the title in what is left.
+    g.fillStyle = ink;
+    g.textBaseline = 'alphabetic';
+    g.font = `700 64px ${FONT}`;
+    g.fillText('Iris', SIDE, f.foot);
+    if (logo) g.drawImage(logo, f.w - SIDE - 240, f.foot - 55, 240, 66);
+    let bottom = f.foot - 116;
+    if (song) {
+      const top = bottom - f.cover;
+      let tx = SIDE;
+      if (cover) {
+        const k = f.cover / Math.max(cover.width, cover.height);
+        const w = cover.width * k;
+        const h = cover.height * k;
+        g.save();
+        g.beginPath();
+        if (g.roundRect) g.roundRect(SIDE, top + (f.cover - h) / 2, w, h, 12); else g.rect(SIDE, top + (f.cover - h) / 2, w, h);
+        g.clip();
+        g.drawImage(cover, SIDE, top + (f.cover - h) / 2, w, h);
+        g.restore();
+        tx += f.cover + 36;
+      }
+      g.font = `400 62px ${FONT}`;
+      line(g, song.artist, tx, top + f.cover / 2 - 6, f.w - SIDE - tx);
+      g.globalAlpha = 0.78;
+      g.font = `400 45px ${FONT}`;
+      line(g, song.album, tx, top + f.cover / 2 + 56, f.w - SIDE - tx);
+      bottom = top - 40;
+      if (song.rest) {
+        g.font = `400 46px ${FONT}`;
+        line(g, song.rest, SIDE, bottom - 10, width);
+        bottom -= 72;
+      }
+      g.globalAlpha = 1;
+    }
+    const t = fitTitle(g, title, width, bottom - (y + R * 0.9));
+    if (t) {
+      g.font = t.font;
+      t.lines.forEach((l, i) => g.fillText(l, SIDE, bottom - t.size * (0.2 + 0.92 * (t.lines.length - 1 - i))));
+    }
+    return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('empty picture'))), 'image/jpeg', 0.93));
+  }
+
+  // ------------------------------------------------------------ the dialog
+  const dialog = $('share');
+  const img = $('sharePic');
+  const go = $('shareGo');
+  const save = $('shareSave');
+  const link = $('shareLink');
+  const note = $('shareNote');
+  let current = () => null; // the song on the page, from stage.js
+  let format = 'story';
+  let file = null;
+  let url = '';
+  let drawing = 0;
+  let canShare = false;
+
+  // The picture is ready before you tap Share: browsers refuse to share if the tap was too long ago.
+  async function refresh() {
+    if (!dialog.open) return;
+    const id = ++drawing;
+    const song = current();
+    file = null;
+    go.disabled = save.disabled = true;
+    note.textContent = '';
+    link.hidden = !(song && song.url);
+    link.textContent = 'Copy song link';
+    dialog.dataset.format = format;
+    try {
+      const blob = await draw(song, format);
+      if (id !== drawing) return;
+      const name = `Iris ${song ? song.main : ''} ${format}`.replace(/[\\/:*?"<>|\s]+/g, ' ').trim();
+      file = new File([blob], `${name}.jpg`, { type: 'image/jpeg' });
+      URL.revokeObjectURL(url);
+      url = URL.createObjectURL(blob);
+      img.src = url;
+      img.alt = song ? `Picture to share: ${song.name} by ${song.artist}` : 'Picture to share: the Iris eye';
+      canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+      go.hidden = !canShare;
+      // On an iPhone the share sheet has "Save Image", which goes to Photos; a download would not.
+      save.hidden = canShare && !!window.IRIS_IOS;
+      save.classList.toggle('secondary', canShare);
+      go.disabled = save.disabled = false;
+    } catch (err) {
+      if (id !== drawing) return;
+      console.warn('[Iris share]', err);
+      note.textContent = 'The picture could not be made. Close this and try again.';
+    }
+  }
+
+  function open(getSong) {
+    current = getSong;
+    img.removeAttribute('src');
+    dialog.showModal();
+    refresh();
+  }
+
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); }); // outside the panel
+  $('shareClose').addEventListener('click', () => dialog.close());
+  dialog.querySelectorAll('[name="shareFormat"]').forEach((r) => r.addEventListener('change', () => { format = r.value; refresh(); }));
+  go.addEventListener('click', async () => {
+    try {
+      await navigator.share({ files: [file] }); // only the file: with a link beside it some apps drop the picture
+    } catch (err) {
+      if (err.name === 'AbortError') return; // closed without sharing
+      console.warn('[Iris share]', err);
+      note.textContent = 'Sharing did not open. Save the picture and add it from your photos.';
+      save.hidden = false;
+    }
+  });
+  save.addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    a.click();
+  });
+  link.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(current().url);
+      link.textContent = 'Song link copied';
+    } catch (err) { note.textContent = 'The link could not be copied.'; }
+  });
+
+  return { open, refresh };
+})();

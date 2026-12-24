@@ -93,6 +93,7 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = palette.bg;
     Eye.paint(palette, seed);
+    if (window.IrisShare) window.IrisShare.refresh(); // every song change ends here
   }
   paint(REST);
 
@@ -304,6 +305,20 @@
     new MutationObserver(sync).observe(app, { attributes: true, attributeFilter: ['class'] });
     sync();
   });
+  // The menu opens like an eye (stage.css). Tapping elsewhere, Escape or a choice closes it.
+  function setMenu(open) {
+    $('menu').hidden = !open;
+    $('menuBtn').setAttribute('aria-expanded', String(open));
+  }
+  feature('menu', () => {
+    const wrap = $('menuBtn').parentElement;
+    const isOpen = () => !$('menu').hidden;
+    $('menuBtn').addEventListener('click', () => setMenu(!isOpen()));
+    document.addEventListener('pointerdown', (e) => { if (isOpen() && !wrap.contains(e.target)) setMenu(false); });
+    wrap.addEventListener('focusout', (e) => { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) setMenu(false); });
+    wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) { setMenu(false); $('menuBtn').focus(); } });
+    $('shareBtn').addEventListener('click', () => { setMenu(false); window.IrisShare.open(() => S.song); });
+  });
   feature('logout', () => {
     const btn = $('logoutBtn');
     btn.addEventListener('click', async () => {
@@ -489,12 +504,14 @@
 
   function showSong(track, art) {
     const name = track.name || '';
-    S.song = Object.assign({ name, artist: (track.artists || []).map((a) => a.name).join(', ') }, splitTitle(name));
+    const id = /^spotify:track:([A-Za-z0-9]+)$/.exec(track.uri || '');
+    const url = id ? `https://open.spotify.com/track/${id[1]}` : '';
+    const album = (track.album && track.album.name) || '';
+    S.song = Object.assign({ name, artist: (track.artists || []).map((a) => a.name).join(', '), album, art, url }, splitTitle(name));
     S.matched = false;
     $('dockArtist').textContent = S.song.artist;
-    $('dockAlbum').textContent = (track.album && track.album.name) || '';
-    const id = /^spotify:track:([A-Za-z0-9]+)$/.exec(track.uri || '');
-    $('spotifyLink').href = id ? `https://open.spotify.com/track/${id[1]}` : 'https://open.spotify.com/';
+    $('dockAlbum').textContent = album;
+    $('spotifyLink').href = url || 'https://open.spotify.com/';
     if (!art) paint(REST);
   }
   // Every song has its own iris: the same song always gets the same one.
