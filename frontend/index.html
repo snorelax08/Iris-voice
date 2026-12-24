@@ -168,14 +168,26 @@
       </div>
       <div class="share-stage"><img id="sharePic" alt="" /></div>
       <div class="share-side">
+        <fieldset id="shareLooks" class="share-format share-looks">
+          <legend class="sr-only">Look</legend>
+          <label><input type="radio" name="shareLook" value="poster" checked /><canvas data-look="poster" width="1" height="1"></canvas><span>Poster</span></label>
+          <label><input type="radio" name="shareLook" value="player" /><canvas data-look="player" width="1" height="1"></canvas><span>Player</span></label>
+          <label><input type="radio" name="shareLook" value="eye" /><canvas data-look="eye" width="1" height="1"></canvas><span>Eye</span></label>
+        </fieldset>
         <fieldset class="share-format">
           <legend class="sr-only">Picture size</legend>
           <label><input type="radio" name="shareFormat" value="story" checked /><span>Story or status</span></label>
           <label><input type="radio" name="shareFormat" value="post" /><span>Post</span></label>
         </fieldset>
-        <button id="shareGo" class="btn" type="button" disabled>Share picture</button>
-        <button id="shareSave" class="btn secondary" type="button" disabled>Save picture</button>
-        <button id="shareLink" class="share-link" type="button">Copy song link</button>
+        <div class="share-do">
+          <button id="shareGo" class="btn" type="button" disabled>Share picture</button>
+          <button id="shareSave" class="btn secondary" type="button" disabled>Save picture</button>
+        </div>
+        <div id="shareMusic" class="share-music">
+          <p>To add the music, copy the song’s name and search for it with the music sticker in Instagram or WhatsApp.</p>
+          <button id="shareName" type="button">Copy song name</button>
+          <button id="shareLink" type="button">Copy song link</button>
+        </div>
         <p id="shareNote" class="share-note" role="status"></p>
       </div>
     </div>
