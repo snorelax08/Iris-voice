@@ -14,11 +14,13 @@ Say "Iris, play Believer" or "Iris, gaana roko", and your browser does the rest.
 
 </div>
 
+<!-- To get a player here instead: edit this file on github.com and drag the .mp4 onto the empty line below this one. GitHub only plays videos added that way. -->
+
 <div align="center">
 
-[![The Iris ad: an eye opens at the sound of its name, then changes colour with every song](docs/images/iris-ad.webp)](docs/video/iris-ad.mp4)
+[![The Iris ad: an eye opens at the sound of its name, then changes colour with every song](docs/images/iris-ad.webp)](docs/video/iris-ad.mp4?raw=true)
 
-**[▶ Watch the ad with sound](docs/video/iris-ad.mp4)** (56 seconds)
+**[⬇ Get the full ad with sound](docs/video/iris-ad.mp4?raw=true)** (56 seconds, 10 MB)
 
 <sub>Iris's real interface, played from a script. The songs, artists and covers are made up, and the voices are computer-generated.</sub>
 
