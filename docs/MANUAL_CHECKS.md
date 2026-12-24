@@ -190,3 +190,16 @@ Needs Chrome 139+, a microphone, speakers and Spotify Premium. Not run yet.
 | 4 | The same with "Iris, next", "Iris, volume up", "Iris, play Believer" | At least four of five right |
 | 5 | "Iris, play Kesariya", "Iris, gaana roko", "Iris, play Tum Hi Ho" | The right song or a pause. Debug info may say "Online recognition heard ..." |
 | 6 | Talk normally for five minutes with music on, say "Irish" once | Iris runs no command |
+
+## iPhone (2026-12-24)
+
+Needs an iPhone and Spotify Premium. Close Iris on every other device first: each open Iris hears you and plays. Not run yet.
+
+| # | Do this | Expect |
+|---|---|---|
+| 1 | Look at the top bar and the player row | "Ready" under "Iris", nothing touches, the whole Spotify logo shows |
+| 2 | "Iris, play Mr. Rager", five times | The Kid Cudi song each time, also when Debug info shows "mr raju" |
+| 3 | Leave it quiet for two minutes, then "Iris, next" | It skips; no "Recognizer stalled" lines in Debug info |
+| 4 | Ten commands in a row over music, without touching the phone | Note how many work. This is the number the fix is about |
+| 5 | Open another app for 20 s, come back, "Iris, pause" | It pauses, without pressing Retry |
+| 6 | "Iris, volume 40" | "Only the side buttons can change the volume on this device." |

@@ -302,8 +302,10 @@ body.ambient.cursor-idle, body.ambient.cursor-idle * { cursor: none !important; 
   .topbar { top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
   .wordmark { font-size: 24px; }
   .top-actions { gap: 0; }
-  .icon-btn { width: 40px; height: 44px; background: none; }
-  .mic-pill { padding: 0 10px; margin: 0; background: none; }
+  .icon-btn { background: none; }
+  /* The state goes under the name: beside it, "Ready" ran into the buttons on a 320px screen. */
+  .mic-pill { position: absolute; left: 0; top: 44px; height: 32px; margin: 0; padding: 0; background: none; }
+  .pill-retry { margin: 0; padding: 0 12px 0 4px; }
   .said { font-size: 18px; margin-bottom: 6px; }
   .suffix { font-size: 18px; margin-top: 6px; }
   .stage-note, .match-hint { font-size: 17px; margin-top: 8px; }
@@ -330,6 +332,15 @@ body.ambient.cursor-idle, body.ambient.cursor-idle * { cursor: none !important; 
   .spotify { padding-left: 6px; }
   .spotify img { width: 76px; }
 }
+@media (max-width: 359px) { /* everything in one row, Spotify's logo at its smallest allowed size */
+  .top-actions { margin-right: -6px; }
+  .transport { gap: 0; }
+  .t-btn { width: 38px; }
+  .t-play { width: 52px; height: 52px; }
+  .spotify img { width: 70px; }
+}
+/* A page can't change the volume on an iPhone or iPad (flags.js sets the class). */
+.ios .t-vol, .ios .vol { display: none; }
 /* Short and wide: a phone on its side. */
 @media (max-height: 520px) and (min-width: 760px) {
   :root { --side: 32px; --foot: 14px; }

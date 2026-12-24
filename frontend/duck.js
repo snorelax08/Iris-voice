@@ -41,7 +41,8 @@ const IrisDuck = (() => {
 
   async function duck() {
     const c = ctl();
-    if (!flag() || active || !playing || !c) return;
+    // A page can't change the volume on an iPhone: every dip there was only a line in the log.
+    if (!flag() || active || !playing || !c || window.IRIS_IOS) return;
     const g = ++gen;
     let v = null;
     try { v = await c.getVolume(); } catch (e) { return; }
