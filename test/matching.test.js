@@ -50,6 +50,9 @@ const CATALOG = [
   T('Smack That', ['Akon', 'Eminem'], 75),
   T('Lonely', 'Akon', 70),
   T('Mr. Rager', 'Kid Cudi', 70),
+  T('Mr. Rager (Remix)', 'Kid Cudi', 40),
+  T('Mr. Ranger', 'Someone', 90),
+  T('Mr. Boger', 'Someone', 90),
   T('RAGER', ['CAMIL', '333mxrcy'], 30),
   T('Why Raju', ['Vandemataram Srinivas', 'Udit Narayan'], 20),
   T('Mr. Perfect', ['Devi Sri Prasad', 'Baba Sehgal'], 45),
@@ -117,8 +120,13 @@ const cases = [
   // Real log 2026-12-24 (iPhone): "Mr. Rager" written the way it sounds in India.
   ['mr raju', { play: 'Mr. Rager', artist: 'Kid Cudi' }],
   ['mr rager by kakkodi', { play: 'Mr. Rager', artist: 'Kid Cudi' }],
+  ['mr raju remix', { play: 'Mr. Rager (Remix)' }],
+  ['kid cudi mr raju', { play: 'Mr. Rager' }],
+  ['mr boja', { play: 'Mr. Boger' }],
   ['why raju', { play: 'Why Raju' }], // a song that is really called that
   // Must NOT play:
+  ['mr bola', { notPlay: true }], // "mr boler" is only close to "Mr. Boger"
+  ['ye raja', { notPlay: true }],
   ['raga', { notPlay: true }], // one word is too little to go on: "RAGER" is only offered
   ['obscure song by nobody', { notPlay: true }], // only a karaoke version exists
   ['what time is it', { notPlay: true }, { implicit: true }],

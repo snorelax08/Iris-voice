@@ -68,7 +68,7 @@ module.exports = async function phone(browser, h) {
       check(!/isn't playing/.test(await text(page, '#matchHint') || ''), 'phone: and then there is no "isn\'t playing yet"');
       await ctx.close();
     },
-    async () => {
+    ...[['believer', 'spotify:track:believer'], ['some coldplay', 'spotify:artist:coldplay'], ['some jazz', 'spotify:track:disc0']].map(([what, uri]) => async () => {
       const { page, ctx } = await open(393, IPHONE);
       // The phone's player lost its connection: 404 until it connects again.
       await page.evaluate(() => {
@@ -78,10 +78,10 @@ module.exports = async function phone(browser, h) {
         window.fetch = (u, o) => (/\/me\/player\/play/.test(String(u)) && p.calls.filter((c) => c === 'connect').length === before
           ? Promise.resolve(new Response('{"error":"Device not found"}', { status: 404 })) : real(u, o));
       });
-      await say(page, 'iris play believer');
-      check(await waitFor(async () => (await playing(page)) === 'spotify:track:believer', 6000), 'phone: a lost Spotify player is connected again and the song plays');
+      await say(page, `iris play ${what}`);
+      check(await waitFor(async () => (await playing(page)) === uri, 6000), `phone: a lost Spotify player is connected again and plays (${what})`);
       await ctx.close();
-    }
+    })
   ];
   const queue = scenarios.slice();
   await Promise.all([0, 1, 2].map(async () => { while (queue.length) await queue.shift()(); }));

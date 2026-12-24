@@ -12,6 +12,7 @@ From two real iPhone logs (Chrome and Safari, iOS 27.2). Tested offline with a s
 - "Mr. Rager" heard as "mr raju": when nothing fits the words as written, the last word is also tried as an English "-er". It plays only a song with exactly that title; a single word is only offered.
 - A song that Spotify accepted but did not start is asked for once more before Iris says "isn't playing yet". A player that Spotify no longer knows is connected again. A song that can't be started says so.
 - Phones: the microphone state sits under the name instead of touching the buttons, and the Spotify logo is no longer cut off on narrow screens.
+- Code review of this change, fixed with fakes only: artists, playlists and mood queues also connect a lost player again; two silent taps start a rest only within a minute of each other, and the microphone button doesn't end the rest early; "iris" and "pause" arriving together are no longer taken for a copy; a session that iOS ended while Iris was off screen is started again; earlier words that Safari rewrites, or "eris" for "Iris", no longer hide the next command; the "-er" guess needs exactly the same words as the title and keeps "remix"; an artist whose first song was already playing isn't started twice.
 - Known limits: muting has to end the session, so Iris may stay deaf for a minute after unmuting, and starting music can silence iOS speech recognition by itself.
 
 ## Unreleased — ready to host (2026-12-24)

@@ -82,7 +82,8 @@ const VoiceControl = (() => {
   const DEAF_REST_MS = 15000;    // at most one restart for that reason per this interval
   const IOS = !!window.IRIS_IOS;
   const REST_MS = 60000;         // iPhone: a deaf recognizer hears again after 45-90 s without a session
-  const REPEAT_MS = 500;         // a second final this soon, never seen as interim text, is the first one again
+  const REPEAT_MS = 500;         // the same final this soon, never seen as interim text, is the first one again
+  const EMPTY_TAP_MS = 60000;    // iPhone: only taps this close together say something about the recognizer
   const MISS_LOG_MS = 1500;      // B3: at most one "no wake word" log line per this interval
 
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -134,11 +135,12 @@ const VoiceControl = (() => {
   let build = null;             // makes a fresh recognizer (set by init)
   let local = false;            // use Chrome's on-device recognizer
   let localAborts = 0;          // on-device sessions aborted in a row, without a word
-  let spent = null;             // iPhone: { idx, words } the part of an open utterance already dealt with
-  let latest = { idx: -1, words: 0 }; // the newest text: its result index and how many words it has
-  let lastFinal = { idx: -1, at: -1e9 };
+  let spent = null;             // iPhone: { idx, text } the part of an open utterance already dealt with
+  let latest = { idx: -1, text: '' }; // the newest text and its result index
+  let lastFinal = { idx: -1, at: -1e9, text: '' };
   let tapAt = 0;                // iPhone: when the user tapped to talk, until words arrive
   let emptyTaps = 0;            // taps in a row after which the recognizer sent nothing at all
+  let emptyTapAt = -1e9;
   let resting = false;          // iPhone: no session on purpose, so that it can hear again
   let hiddenWait = false;       // the browser refused the microphone because the page is not on screen
   let worked = false;           // a session has had sound since the page loaded
@@ -192,8 +194,8 @@ const VoiceControl = (() => {
         running = true;
         localUtt = { idx: -1, at: 0 }; // result indices restart with every session
         spent = null;
-        latest = { idx: -1, words: 0 };
-        lastFinal = { idx: -1, at: -1e9 };
+        latest = { idx: -1, text: '' };
+        lastFinal = { idx: -1, at: -1e9, text: '' };
         startEar();
         everStarted = true;
         touch();
@@ -655,16 +657,28 @@ const VoiceControl = (() => {
   window.addEventListener('iris:talking', onTalking);
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden || !hiddenWait) return;
-    hiddenWait = false;
-    if (!enabled) return;
-    restartDelay = MIN_RESTART_MS;
-    scheduleRestart();
+    if (document.hidden) { tapAt = 0; return; }
+    if (hiddenWait) {
+      hiddenWait = false;
+      if (!enabled) return;
+      restartDelay = MIN_RESTART_MS;
+      scheduleRestart();
+    } else if (IOS && enabled && running) {
+      // iOS may have ended the session without a word about it. start() is a safe way to ask: it
+      // throws while the session lives, without touching it, and otherwise begins a new one.
+      try {
+        recognition.start();
+        dlog('The phone had ended the recognizer while Iris was off screen — started it again');
+      } catch (e) { /* still running */ }
+    }
   });
 
   // iPhone: a tap to talk ended without a word from the recognizer. Once can be a user who
   // said nothing. Twice in a row it is deaf, and only time without a session brings it back.
   function noWords() {
+    if (!running) return false; // between two sessions: says nothing about the recognizer
+    if (Date.now() - emptyTapAt > EMPTY_TAP_MS) emptyTaps = 0;
+    emptyTapAt = Date.now();
     if (++emptyTaps < 2) { emit('iris:unheard', { resting: false }); return false; }
     emptyTaps = 0;
     dlog(`The phone sends Iris no sound - resting the microphone for ${REST_MS / 1000} s`, 'warn');
@@ -684,16 +698,40 @@ const VoiceControl = (() => {
 
   // iPhone: the words so far are dealt with, but the utterance stays open in the recognizer.
   function spend() {
-    if (IOS && latest.idx >= 0) spent = { idx: latest.idx, words: latest.words };
+    if (IOS && latest.idx >= 0) spent = { idx: latest.idx, text: latest.text };
+  }
+
+  // The words after the ones already dealt with. Safari rewrites earlier words while it listens ("k d
+  // cudi" -> "kd cudi"), so the cut goes where the start of the text is most like the old one.
+  function afterSpent(text) {
+    const words = text.split(/\s+/);
+    const old = spent.text.split(/\s+/).filter(Boolean);
+    if (old.every((w, i) => words[i] === w)) return words.slice(old.length).join(' ');
+    const a = old.join('');
+    let row = Array.from({ length: a.length + 1 }, (_, i) => i); // edit distance to each start of a
+    let best = { cut: 0, d: a.length };
+    words.forEach((w, n) => {
+      for (const ch of w) {
+        const next = [row[0] + 1];
+        for (let i = 1; i <= a.length; i++) next[i] = Math.min(row[i] + 1, next[i - 1] + 1, row[i - 1] + (a[i - 1] === ch ? 0 : 1));
+        row = next;
+      }
+      const d = row[a.length];
+      const nearer = Math.abs(n + 1 - old.length) < Math.abs(best.cut - old.length);
+      if (d < best.d || (d === best.d && nearer)) best = { cut: n + 1, d };
+    });
+    return words.slice(best.cut).join(' ');
   }
 
   // -> the part of this utterance that is new, or '' (iPhone, after spend())
   function unspent(text, idx) {
     if (!spent || spent.idx !== idx) return text;
-    const tail = text.split(/\s+/).slice(spent.words).join(' ');
+    const tail = afterSpent(text);
     if (!tail || (awake() && wakeIdx !== idx)) return tail; // after a tap, any words count
     const m = WAKE_RE.exec(tail); // "... kid kodi iris pause": only a new "Iris" counts
-    return m ? tail.slice(m.index) : '';
+    if (m) return tail.slice(m.index);
+    const w = findWake(tail); // "eris pause"
+    return w && w.rest && acceptWake(w) ? tail : '';
   }
 
   function clearTimers() {
@@ -982,19 +1020,25 @@ const VoiceControl = (() => {
       const res = event.results[i];
       if (res.isFinal) {
         const transcripts = [];
+        const raw = String((res[0] && res[0].transcript) || '').trim().toLowerCase();
         for (let k = 0; k < res.length; k++) {
           transcripts.push(unspent(String(res[k].transcript || '').trim().toLowerCase(), i));
         }
         // Safari can send the same final twice, as two results: "play mr rager" ran twice within
         // 13 ms and the two plays got in each other's way (usage data, 2026-12-24).
-        const repeat = IOS && i === lastFinal.idx + 1 && latest.idx !== i && Date.now() - lastFinal.at < REPEAT_MS;
-        latest = { idx: i, words: 0 };
-        lastFinal = { idx: i, at: Date.now() };
-        if (repeat || (IOS && !transcripts[0])) continue; // sent twice, or nothing new in it
+        const repeat = IOS && i === lastFinal.idx + 1 && latest.idx !== i && raw === lastFinal.text && Date.now() - lastFinal.at < REPEAT_MS;
+        const rest = spent && spent.idx === i ? afterSpent(raw) : '';
+        latest = { idx: i, text: '' };
+        lastFinal = { idx: i, at: Date.now(), text: raw };
+        if (repeat) continue;
+        if (IOS && !transcripts[0]) { // nothing new in it for Iris
+          if (rest) logMiss(rest, false);
+          continue;
+        }
         handleFinal(IOS ? transcripts.filter(Boolean) : transcripts, i);
       } else {
         const raw = String((res[0] && res[0].transcript) || '').trim().toLowerCase();
-        latest = { idx: i, words: raw ? raw.split(/\s+/).length : 0 };
+        latest = { idx: i, text: raw };
         handleInterim(unspent(raw, i), i);
       }
     }
@@ -1232,7 +1276,7 @@ const VoiceControl = (() => {
     if (!enabled) start();
     windowUntil = 0;
     spend();
-    tapAt = IOS ? Date.now() : 0;
+    tapAt = IOS && running ? Date.now() : 0;
     enterListening({ reason: 'manual' });
     dlog('Listening (tap) — say the command');
     return true;
@@ -1254,7 +1298,8 @@ const VoiceControl = (() => {
 
   return {
     init,
-    start,
+    // A start during the rest would only keep an iPhone deaf: say that instead.
+    start: (...a) => (resting ? listenNow() : start(...a)),
     stop,
     listenNow,
     cancelListening,
