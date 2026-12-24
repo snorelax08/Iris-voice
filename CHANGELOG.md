@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — the new player was lost too (2026-12-24)
+
+From a real iPhone log on the hosted Iris (Safari, about 8 minutes after a song): Iris made a new player, it said "ready", and Spotify answered "Device not found" (404) for every play on it. Tested with a fake Spotify that now fails the same way; the real one is in `docs/MANUAL_CHECKS.md` "iPhone", row 7.
+
+- All players of a page talk through one hidden Spotify frame, so the new player sat in the frame that Spotify had already dropped. Iris now loads Spotify's player script anew, which makes a new frame, as a reload of the page would.
+- Iris uses the new player only once it is in Spotify's own list of devices. "Ready" alone is no longer enough.
+- If Spotify doesn't know the new player either, Iris says to reload the page instead of "Try again?". The next command still tries again by itself.
+- Debug info shows the old and the new device id.
+
 ## Unreleased — looks for the shared picture (2026-12-24)
 
 Tested offline with a stand-in Spotify and share sheet only; `docs/MANUAL_CHECKS.md` "Share" needs a real phone.
