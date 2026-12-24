@@ -24,6 +24,7 @@ function env(opts = {}) {
     document: { hidden: false, addEventListener: (n, f) => { (docListeners[n] = docListeners[n] || []).push(f); } },
     AkonDebug: { log() {} },
     IRIS_FLAGS: opts.flags,
+    IRIS_IOS: !!opts.ios,
     SpotifyController: {
       getVolume: async () => vol,
       setVolume: async (v, o) => { calls.push(`${v}${o && o.quiet ? 'q' : ''}`); vol = v; return true; }
@@ -52,6 +53,11 @@ const eq = (a, b, w) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new
     eq(e.calls, ['25q'], 'after wake');
     e.fire('akon:phase', { phase: 'thinking', command: 'pause' }); await e.settle();
     eq(e.calls, ['25q', '70q'], 'after command');
+  });
+  await test('iPhone: the volume is left alone, a page cannot change it there', async () => {
+    const e = env({ ios: true }); e.playing();
+    e.fire('akon:wake'); await e.settle();
+    eq(e.calls, [], 'calls');
   });
   await test('a voice lowers the music early; "Iris" keeps it down; the command restores it', async () => {
     const e = env(); e.playing();

@@ -109,6 +109,7 @@ function scoreTrack(req, track, meta = {}) {
   const prior = pop === null ? posPrior : 0.5 * pop + 0.5 * posPrior;
 
   let best = { score: 0, reading: null, titleSim: 0, artistSim: null };
+  let exact = false; // the same words as the title: titleSim is 1 for a word one letter off too
 
   for (const r of req.readings) {
     const qTitle = r.title.map(phonetic);
@@ -122,6 +123,7 @@ function scoreTrack(req, track, meta = {}) {
 
     for (const c of candidates) {
       const tSim = titleSimilarity(c.title, titleToks);
+      exact = exact || c.title.join(' ') === titleToks.join(' ');
       let s;
       let aSim = null;
       if (c.artist) {
@@ -157,6 +159,8 @@ function scoreTrack(req, track, meta = {}) {
   return {
     score: Math.max(0, Math.min(1, score)),
     titleSim: best.titleSim,
+    exact,
+    titleWords: titleToks.length,
     artistSim: best.artistSim,
     reading: best.reading,
     versionTags: tags,
