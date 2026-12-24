@@ -10,7 +10,8 @@ one very big line: the song name, your own words while you speak, or what Iris n
 |---|---|
 | `frontend/eye.js` | The 3D eye: one WebGL2 shader, no library. Lids, gaze, pupil, blink. `window.IrisEye`. |
 | `frontend/palette.js` | Album cover pixels -> page and iris colours (OKLCH). Pure, tested in `test/palette.test.js`. |
-| `frontend/stage.js` | Which words are big, how they fit, player buttons, options, notes, full screen, log out. |
+| `frontend/stage.js` | Which words are big, how they fit, player buttons, options, notes, full screen, menu, log out. |
+| `frontend/share.js` | The picture for stories and posts, and its dialog. `window.IrisShare`. |
 | `frontend/stage.css` | The only stylesheet. (`style.css` and `polish.css` are gone; what was still used moved here.) |
 | `frontend/iris.js` | Captions, `body.phase-*`, and the 2D eye used when the 3D one can't run. |
 | `frontend/polish.js` | Toasts, recent commands, hint text, keyboard. Unchanged. |
@@ -18,7 +19,7 @@ one very big line: the song name, your own words while you speak, or what Iris n
 | `frontend/icon.svg`, `icon-192.png`, `icon-512.png` | "Sound iris": an iris made of sound bars. The SVG has fewer, thicker bars so it reads at tab size. |
 
 Script order: `flags.js`, `analytics.js`, Spotify SDK, `intent.js`, `verify.js`, `context.js`, `spotify.js`,
-`voice.js`, `voicelevel.js`, `duck.js`, `app.js`, `polish.js`, `palette.js`, `eye.js`, `stage.js`, `iris.js`.
+`voice.js`, `voicelevel.js`, `duck.js`, `app.js`, `polish.js`, `palette.js`, `eye.js`, `share.js`, `stage.js`, `iris.js`.
 `stage.js` must come before `iris.js`: it decides whether the 2D eye is needed.
 
 ## What the eye means
@@ -56,6 +57,14 @@ hidden. `headline()` in `stage.js` picks what people see (`#said`, `#big`, `#suf
 narrow and use more lines. Above 26 letters the eye also gets smaller and moves aside. "(From ...)",
 "- Live" and similar go on the smaller third line.
 
+## Menu and sharing
+
+The last button in the bar is a small iris in the song's colours. Its menu and the shared picture open like
+an eye: from a slit to the whole shape. `IrisEye.still()` draws the eye of the current song at any size, and
+`share.js` sets the words, cover and logos around it. A long name makes the eye smaller, as on the page. In a
+story all words stay out of the top and bottom 250 px, where Instagram and WhatsApp put their own buttons.
+The picture is ready before you tap Share, because browsers refuse to share long after a tap.
+
 ## Colours
 
 `--bg`, `--ink`, `--accent` come from the cover. Lightness is fixed, so text stays at 11:1 or better and
@@ -65,7 +74,8 @@ cover, or if its pixels can't be read, the page is slate.
 ## Spotify's rules
 
 Covers are never cropped, covered, tinted, dimmed or animated. Spotify's own logo sits by the player and
-links to the song on Spotify.
+links to the song on Spotify. The shared
+picture follows the same rules; a picture can't hold a link, so the dialog offers "Copy song link".
 
 ## When things are limited
 
