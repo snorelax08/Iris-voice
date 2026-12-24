@@ -47,8 +47,13 @@
   const CATALOG = (window.__catalog = {});
   let made = 0;
   window.__dead = []; // device ids that Spotify no longer knows
+  let frame = 0; // the real SDK script makes one hidden frame; every Player of the page talks through it
   class Player {
-    constructor(opts) { this.opts = opts; this.l = {}; this.vol = opts.volume || 0.7; this.calls = []; this.state = null; this.id = made++ ? `fake-device-${made}` : 'fake-device'; window.__player = this; }
+    constructor(opts) { this.opts = opts; this.l = {}; this.vol = opts.volume || 0.7; this.calls = []; this.state = null; this.id = made++ ? `fake-device-${made}` : 'fake-device'; window.__player = this;
+      // A second player in a frame that Spotify has dropped gets "ready", and 404 (real log, 2026-12-24, 10:06 PM).
+      this.frame = frame;
+      if (window.__deadForGood || window.__deadFrame === frame) window.__dead.push(this.id);
+    }
     addListener(n, f) { (this.l[n] = this.l[n] || []).push(f); return true; }
     _fire(n, d) { (this.l[n] || []).forEach((f) => f(d)); }
     // Connecting again does nothing, also when Spotify has dropped the device (real log, 2026-12-24).
@@ -87,10 +92,16 @@
       this._emit();
     }
   }
+  // Spotify drops the current player, and with it the frame that it lives in.
+  window.__drop = () => { window.__dead.push(window.__player.id); window.__deadFrame = window.__player.frame; };
   window.__installFakeSdk = () => {
     window.Spotify = { Player };
+    frame++;
+    const el = document.createElement('iframe');
+    el.src = 'https://sdk.scdn.co/embedded/index.html';
     // The real SDK signals readiness asynchronously (after its iframe loads), i.e. after the app scripts.
-    window.addEventListener('load', () => setTimeout(() => window.onSpotifyWebPlaybackSDKReady && window.onSpotifyWebPlaybackSDKReady(), 30));
+    const go = () => { document.body.appendChild(el); setTimeout(() => window.onSpotifyWebPlaybackSDKReady && window.onSpotifyWebPlaybackSDKReady(), 30); };
+    if (document.readyState === 'complete') go(); else window.addEventListener('load', go);
   };
 
   // Spotify Web API calls (play / transfer / volume fallbacks) never leave the page.
