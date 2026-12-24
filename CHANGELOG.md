@@ -6,6 +6,7 @@ From a real laptop log: on-device recognition heard "play believer", the online 
 
 - The online spelling still counts first, because it gets Hindi titles right. When it finds only a loose match, a song with exactly the title that another hearing has now wins, if it scores clearly higher.
 - The hearings are tried one by one, on-device first, so a lower guess ("play beli") doesn't tie with "Believer".
+- Part of a title heard right ("blinding" for "Blinding Lights") is not a loose match, and an artist you name holds for every hearing (both from the code review).
 
 ## Unreleased — the new player was lost too (2026-12-24)
 
