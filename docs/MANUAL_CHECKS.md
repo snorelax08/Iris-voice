@@ -218,6 +218,7 @@ Needs an iPhone and Spotify Premium. Close Iris on every other device first: eac
 | 4 | Ten commands in a row over music, without touching the phone | Note how many work. This is the number the fix is about |
 | 5 | Open another app for 20 s, come back, "Iris, pause" | It pauses, without pressing Retry |
 | 6 | "Iris, volume 40" | "Only the side buttons can change the volume on this device." |
+| 7 | Play a song, "Iris, pause", lock the phone for 10 minutes, unlock, "Iris, play Mr. Rager" | It plays, perhaps after one tap. Debug info shows "making a new one", then a new device id. Repeat with "Iris, resume" |
 
 ## Share (2026-12-24)
 
@@ -233,3 +234,5 @@ Needs a phone with Instagram and WhatsApp, on the hosted Iris (sharing needs htt
 | 6 | iPhone: Share picture, Save Image | It is in Photos |
 | 7 | Copy song link, then a Link sticker in the story | The sticker opens the song on Spotify |
 | 8 | Close it and say "Iris, next" | Iris still hears you and the eye is there |
+| 9 | Looks "Player" and "Screen", Story | The same time, buttons and colours as on the Iris screen; the sender's name and the reply bar cover none of it |
+| 10 | Look "Eye", Copy song name, Share picture, Instagram Story, music sticker, paste | The song is found, and its sticker fits under the eye |
