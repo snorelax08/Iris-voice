@@ -7,6 +7,8 @@
  *   trackFromState(sdkState)        -> the "now" snapshot app.js remembers
  *   plan(intent, snap)              -> what to do for a reference / clarify intent
  *   answer(intent, awaiting, nowMs) -> rewrite the reply to Iris's last question
+ *   queueHearings(intent, others)   -> a queue request that only one hearing got right
+ *   kyonOrQueue(song, full, plain)  -> was "kyon <song>" a misheard "queue <song>"?
  *
  * snap = { now: trackFromState(...) | null, options: [...shown options], current: index,
  *          discovery: the last discover request | null }
@@ -14,6 +16,7 @@
  *   { do: 'play', target }       target is a track or { kind, uri, name } context
  *   { do: 'collection', request } POST /api/collection
  *   { do: 'discover', request }   POST /api/discover (Phase 5)
+ *   { do: 'queue', target }       a song for the queue (intent.queue)
  *   { do: 'resume' }
  *   { do: 'ask', message, awaiting? }
  *   { do: 'none' }               not a reference: the normal song search handles it
@@ -37,6 +40,8 @@
       albumUri: track.album && track.album.uri ? track.album.uri : null,
       artistUri: artist.uri || null,
       artistName: artist.name || null,
+      artists: (track.artists || []).map((a) => a.name),
+      art: ((track.album && track.album.images) || []).map((i) => i.url)[0] || null,
       contextUri: state.context && state.context.uri ? state.context.uri : null
     };
   }
@@ -46,6 +51,26 @@
   const discover = (request) => ({ do: 'discover', request: Object.assign({ preferences: {}, exclude: [] }, request) });
 
   function plan(intent, snap) {
+    return intent.queue ? planQueue(intent, snap) : planPlay(intent, snap);
+  }
+
+  // The same references, for the queue. Only single songs: Spotify takes one song at a time, and an
+  // artist or a playlist is no song.
+  function planQueue(intent, snap) {
+    const refs = intent.references || [];
+    const now = (snap && snap.now) || null;
+    const waitFor = { kind: 'song', queue: intent.queue };
+    if (refs.includes('currentTrack') && intent.intent === 'PLAY_CONTEXT') {
+      return now ? { do: 'queue', target: now } : ask('Nothing is playing yet. Which song do you want?', { kind: 'song' });
+    }
+    const p = planPlay(intent, snap);
+    if (p.do === 'none') return p;
+    if (p.do === 'ask' && (!p.awaiting || p.awaiting.kind === 'song')) return p.awaiting ? ask(p.message, Object.assign({}, p.awaiting, waitFor)) : p;
+    if (p.do === 'play' && !p.target.kind) return { do: 'queue', target: p.target };
+    return ask('I can only queue one song at a time. Which song?', waitFor);
+  }
+
+  function planPlay(intent, snap) {
     const refs = intent.references || [];
     const ent = intent.entities || {};
     const has = (r) => refs.includes(r);
@@ -173,7 +198,7 @@
       case 'song': {
         // Keep what the first request already said: "that song by Arijit" + "Kesariya".
         const extra = [awaiting.artist, awaiting.from].filter((w) => w && !q.includes(w.toLowerCase()));
-        return Object.assign(reply, { query: [q].concat(extra).join(' ') });
+        return Object.assign(reply, { query: [q].concat(extra).join(' ') }, awaiting.queue && !intent.queue ? { queue: awaiting.queue } : {});
       }
       case 'artist':
         return Object.assign(reply, { intent: 'PLAY_ARTIST', entities: { collection: 'artist', artist: q } });
@@ -222,6 +247,39 @@
     return Object.assign({}, base, { entities: Object.assign({}, base.entities, { owner, titles }) });
   }
 
+  // One hearing of "add ... to the queue" or "play ... next" is enough, like "my ... playlist": wrongly
+  // playing or skipping stops the music, wrongly queueing doesn't.
+  function queueHearings(intent, others) {
+    const q = (others || []).find((i) => i.queue && i.type !== 'clarify');
+    const loose = intent.intent === 'PLAY_TRACK' || intent.type === 'next' || intent.type === 'unknown';
+    return q && !intent.queue && loose ? q : intent;
+  }
+
+  const words = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['\u2019]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  // Hindi in Latin letters has many spellings ("aaya", "aya"), so only the consonants count.
+  const bones = (w) => w.replace(/ph/g, 'f').replace(/[cq]/g, 'k').replace(/z/g, 'j').replace(/w/g, 'v').replace(/(?!^)[aeiouyh]/g, '').replace(/(.)\1+/g, '$1');
+  // True when `song` is this track's whole title, with or without its artist. "na hum tum" is not
+  // "Na Tum Jaano Na Hum": one title word that nobody said is enough to say no.
+  function isTitle(song, track) {
+    const title = words(String(track.name).replace(/[([].*|\s-\s.*/g, '')).map(bones);
+    const said = words(song).filter((w) => !['by', 'the', 'song', 'from'].includes(w)).map(bones);
+    if (!title.length || !said.length) return false;
+    if (title.join('') === said.join('')) return true;
+    const found = new Set(title.concat(words((track.artists || []).join(' ')).map(bones)));
+    return title.every((w) => said.includes(w)) && said.every((w) => found.has(w));
+  }
+
+  // "queue Phir Le Aya Dil" was heard as "kyon phir le aya dil" and replaced the song (real log,
+  // 2026-12-27), but "Kyon" also starts real songs ("Kyon", first line "kyon na hum tum"). So both
+  // are looked up: `full` with all the words, `plain` for the song without "kyon".
+  // -> 'play' (full is a real "Kyon" song), 'queue' (plain is), or 'ask': a guess would stop the music.
+  function kyonOrQueue(song, full, plain) {
+    const title = full.action === 'play' ? words(full.track.name) : [];
+    if (title.some((w) => /^(?:q|cue|que|queue|ky(?:u|oo|o)n?(?:k[ie])?|k|ke|ki)$/.test(w))) return 'play';
+    const track = plain && (plain.track || (plain.options || [])[0]);
+    return track && isTitle(song, track) ? 'queue' : 'ask';
+  }
+
   // ---- Going back across Iris's own plays ----
   // Each Iris play starts a NEW Spotify context (the song's album, an artist, a
   // playlist), and Spotify's "previous" only moves inside the current context. So after
@@ -250,5 +308,5 @@
     return cur.uri === nowUri ? history[history.length - 2] : null;
   }
 
-  return { trackFromState, plan, answer, misheard, playlistHearings, AWAIT_MS, remember, backTarget, HISTORY_MAX };
+  return { trackFromState, plan, answer, misheard, playlistHearings, queueHearings, kyonOrQueue, AWAIT_MS, remember, backTarget, HISTORY_MAX };
 });

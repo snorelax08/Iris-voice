@@ -2,7 +2,7 @@
 // Proves the artist / album / playlist confidence gate offline; it does not prove what
 // real Spotify search returns (see docs/MANUAL_CHECKS.md and the local check script).
 'use strict';
-const { resolveCollection } = require('../backend/music/collections');
+const { resolveCollection, typed } = require('../backend/music/collections');
 
 const artist = (id, name) => ({ id, uri: `spotify:artist:${id}`, name, images: [] });
 const album = (id, name, artists, release_date, album_type = 'album') => ({
@@ -95,6 +95,19 @@ const cases = [
     const pass = r.action === want.action && (!want.uri || uri === want.uri);
     if (!pass) fails++;
     console.log(`${pass ? 'PASS' : 'FAIL'}  ${req.kind} ${JSON.stringify(req)} -> ${r.action} ${uri || (r.options || []).map((o) => o.name).join(' | ')}`);
+  }
+  // The search field of "Up next".
+  const T = (id, more) => ({ type: 'track', id, uri: `spotify:track:${id}`, name: id, artists: [{ name: 'X' }], album: { name: 'Y', images: [] }, ...more });
+  const P = (id, name) => ({ type: 'playlist', ...playlist(id, name, 'Someone') });
+  const items = [T('a'), T('gone', { is_playable: false }), ...'bcdef'.split('').map((n) => T(n)), P('mine', 'My decd'), P('p1', 'Decd hits'), P('p2', 'x'), P('p3', 'y'), P('p4', 'z')];
+  const mine = [playlist('mine', 'My decd', 'me'), playlist('other', 'Gym', 'me'), playlist('sub', 'Undecd', 'me')];
+  for (const [said, want] of [
+    ['dec', 'playlist mine, track a, track b, track c, track d, track e, playlist p1, playlist p2, playlist p3'],
+    ['zz', 'track a, track b, track c, track d, track e, playlist mine, playlist p1, playlist p2']
+  ]) {
+    const got = typed(said, items, mine).map((o) => `${o.kind || 'track'} ${o.id}`).join(', ');
+    if (got !== want) fails++;
+    console.log(`${got === want ? 'PASS' : 'FAIL'}  typed "${said}" -> ${got}`);
   }
   console.log(fails ? `\n${fails} COLLECTION TEST(S) FAILED` : '\nALL COLLECTION TESTS PASSED');
   process.exit(fails ? 1 : 0);

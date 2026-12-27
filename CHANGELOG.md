@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased — a queue (2026-12-27)
+
+Tested with a stand-in Spotify only; the real one is in `docs/MANUAL_CHECKS.md` "Queue".
+
+- "Add Kesariya to the queue", "queue Kesariya", "play Kesariya next" and "add this to the queue" no longer stop the music. In Hinglish: "Kesariya queue mein daal do", "iske baad Kesariya bajao". Before, "queue Kesariya" played it at once.
+- "Up next" is a button beside the artist on the main screen. It shows the queue and what follows it. A cross takes a song out; drag a song, or use the arrow keys on its handle, to move it.
+- The search field in "Up next" shows songs and playlists while you type, your own playlists first. A song's plus queues it; a playlist can be played, or its first 50 songs queued. Spotify doesn't let apps read every playlist: such a one can only be played.
+- "After that" (the rest of the album or playlist) can be reordered, thinned out, and mixed with the queue by dragging. Spotify can't reorder it, so from the first move Iris plays those songs (up to 20) in your order, then lets Spotify go on behind them. Playing something else or changing shuffle brings Spotify's order back.
+- From the code review: "queue band karo" stops the music again; "what's in the queue" and "clear the queue" point to "Up next" instead of playing a song; "no" after a tapped plus leaves the music alone; a failed play keeps your order in "After that"; after an artist's reordered songs come others, not the same again; "next" into the same song counts as done.
+- Each "Did you mean" option has a plus that queues it.
+- From the first real voice test: "queue Phir Le Aya Dil" was heard as "kyon phir le aya dil", "q ..." or "ke ...", and replaced the song. "kyon X next" now queues X. For "kyon X" Iris looks up both "kyon X" and X: a sure match with "Kyon" in its title plays ("Kyun Main Jaagoon"), else X is queued when it is a song's whole title, else Iris asks and the music goes on. Before, "kyon na hum tum" (the song "Kyon") would have queued "Na Tum Jaano Na Hum". "play kyon ..." always plays.
+- A song asked for by the line it starts with ("play kyon na hum tum" for "Kyon") is offered first when it is Spotify's own first result and its title is how the line begins.
+- In the same log the on-device "q fairle" ran instead of the online "kyon phir le aya dil", because "ph" and "f" did not count as one sound. They do now.
+- Playing a song that is not in the queue keeps the queue, which goes on after that song.
+- Iris keeps the order itself (`frontend/queue.js`), because Spotify's queue has no "put this first" and no "remove". A song goes to Spotify 20 seconds before the current one ends, or on "next". From then on it can't be removed.
+- "No, not that one" after queueing takes the song out or tries the next match. The song playing stays.
+- Limits: single songs only, no artists or playlists. Reloading the page empties the list.
+- New `test/queue.test.js` in `npm test`, and `npm run smoke -- queue`.
+
 ## Unreleased — "play my decd playlist" searched for songs (2026-12-27)
 
 From a real laptop log: on-device recognition heard "play my decd playlist", the online Hindi one "play may di e si di plelist". Only the online words were used, so Iris searched for a song, and once played "Decade". Tested with a stand-in Spotify only; the real one is in `docs/MANUAL_CHECKS.md` "Your own playlists".

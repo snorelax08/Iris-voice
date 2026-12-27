@@ -1,10 +1,17 @@
 # TASKS.md — Iris Post-Audit Work
 
+## Queue (2026-12-27)
+
+- [x] "Add to the queue", "play next" and the "Up next" list (code + offline tests)
+- [x] After the first voice test: "queue" heard as "kyon", search and plus buttons, drag to reorder, button on the main screen
+- [x] "Kyon" songs ("kyon na hum tum") are not taken for "queue"; Iris asks when it is unclear
+- [x] Search while typing, playlists in the search, "After that" can be reordered
+- [ ] `docs/MANUAL_CHECKS.md` "Queue" on the real account
+
 ## Your own playlists by voice (2026-12-27)
 
 - [x] "Play my decd playlist" with two different hearings (code + offline tests)
 - [ ] `docs/MANUAL_CHECKS.md` "Your own playlists" on the real account
-- [ ] Next: queue feature
 
 ## iPhone fixes (2026-12-24)
 

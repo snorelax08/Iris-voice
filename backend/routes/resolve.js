@@ -3,9 +3,9 @@
 
 const express = require('express');
 const { getValidAccessToken } = require('../auth');
-const { resolveSong } = require('../music/resolver');
+const { resolveSong, formatTrack } = require('../music/resolver');
 const { searchTracks, searchSpotify, getMyPlaylists, getPlaylistItems } = require('../music/spotifySearch');
-const { resolveCollection } = require('../music/collections');
+const { resolveCollection, typed } = require('../music/collections');
 const discovery = require('../music/discovery');
 const llm = require('../music/llm');
 const lyrics = require('../music/lyrics');
@@ -15,7 +15,7 @@ const router = express.Router();
 
 // On a public address anyone can call these, and a lyric line reaches the AI key before
 // Spotify checks the sign-in. So no sign-in, no lookup.
-router.use(['/resolve', '/collection', '/discover'], (req, res, next) => {
+router.use(['/resolve', '/collection', '/search', '/playlist-songs', '/discover'], (req, res, next) => {
   if (req.session && req.session.spotifyTokens) return next();
   res.status(401).json({ error: 'not_logged_in' });
 });
@@ -123,6 +123,40 @@ router.post('/collection', async (req, res) => {
   } catch (err) {
     const status = statusFor(err);
     console.error('[Iris:collection] failed:', err.message);
+    res.status(status).json({ error: err.message });
+  }
+});
+
+// "Up next": songs and playlists for the letters typed so far. One Spotify request, because it runs
+// at every pause in the typing and everybody shares one limit.
+router.post('/search', async (req, res) => {
+  const text = String((req.body || {}).text || '').slice(0, 150).trim();
+  if (!text) return res.status(400).json({ error: 'missing_text' });
+  const getToken = () => getValidAccessToken(req);
+  const cacheScope = req.session.spotifyUserId || req.sessionID;
+  try {
+    const [items, mine] = await Promise.all([
+      searchSpotify(text, 'track,playlist', getToken, { cacheScope }),
+      getMyPlaylists(getToken, { cacheScope }).catch(() => [])
+    ]);
+    res.json({ results: typed(text, items, mine) });
+  } catch (err) {
+    console.error('[Iris:search] failed:', err.message);
+    res.status(statusFor(err)).json({ error: err.message });
+  }
+});
+
+// The songs of a playlist, for the queue (the first 50).
+router.post('/playlist-songs', async (req, res) => {
+  const id = String((req.body || {}).id || '');
+  if (!/^[A-Za-z0-9]{1,40}$/.test(id)) return res.status(400).json({ error: 'bad_id' });
+  try {
+    const items = await getPlaylistItems(id, () => getValidAccessToken(req), { cacheScope: req.session.spotifyUserId || req.sessionID });
+    res.json({ tracks: items.filter((t) => t.is_playable !== false).map((track) => formatTrack({ track, score: 0 })) });
+  } catch (err) {
+    console.error('[Iris:playlist-songs] failed:', err.message);
+    // Spotify doesn't let apps read every playlist: that is no failure of Iris.
+    const status = [403, 404].includes(err.status) ? 404 : statusFor(err);
     res.status(status).json({ error: err.message });
   }
 });

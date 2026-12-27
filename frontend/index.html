@@ -87,6 +87,7 @@
             <p id="dockArtist" class="dock-artist"></p>
             <p id="dockAlbum" class="dock-album"></p>
           </div>
+          <button id="dockQueue" class="up-next-btn" type="button" aria-expanded="false" aria-controls="upNext">Up next</button>
         </div>
         <div class="seek-row">
           <span id="dockElapsed" class="t-time">0:00</span>
@@ -119,6 +120,26 @@
 
   <p id="ambientText" class="ambient-text" aria-hidden="true"></p>
 
+  <aside id="upNext" class="drawer" aria-labelledby="upNextTitle">
+    <div class="drawer-head">
+      <h2 id="upNextTitle">Up next</h2>
+      <button id="upNextClose" class="icon-btn" type="button">Close</button>
+    </div>
+    <form id="queueFind" class="q-find" role="search">
+      <input id="queueText" type="search" maxlength="150" autocomplete="off" enterkeyhint="search" placeholder="Search songs and playlists"
+        aria-label="Search songs and playlists for the queue" />
+    </form>
+    <p id="findNote" class="drawer-note" role="status"></p>
+    <ol id="findList" class="q-list"></ol>
+    <h3>Your queue</h3>
+    <ol id="queueList" class="q-list"></ol>
+    <p id="queueNote" class="drawer-note" aria-live="polite"></p>
+    <div id="afterPart" class="hidden">
+      <h3 id="afterTitle">After that</h3>
+      <ol id="afterList" class="q-list"></ol>
+    </div>
+  </aside>
+
   <aside id="diag" class="drawer" aria-label="Help and diagnostics">
     <div class="drawer-head">
       <h2>Help and diagnostics</h2>
@@ -126,7 +147,7 @@
     </div>
     <h3>Things you can say</h3>
     <p class="drawer-note">“Iris, play Believer”, “Iris, kesariya bajao”, “Iris, pause”, “Iris, next”, “Iris, volume
-      up”, “Iris, shuffle on”, “Iris, option two”. Or tap the eye and just say the song.</p>
+      up”, “Iris, shuffle on”, “Iris, option two”, “Iris, add this to the queue”, “Iris, play Believer next”. Or tap the eye and just say the song.</p>
     <div id="localSpeech" class="hidden">
       <h3>Hearing you over music</h3>
       <p id="localSpeechNote" class="drawer-note" aria-live="polite">Chrome can recognise your voice on this computer, which hears “Iris” better
@@ -210,6 +231,7 @@
   <script src="/shared/intent.js"></script>
   <script src="verify.js"></script>
   <script src="context.js"></script>
+  <script src="queue.js"></script>
   <script src="spotify.js"></script>
   <script src="hindi.js"></script>
   <script src="voice.js"></script>

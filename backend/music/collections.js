@@ -12,7 +12,8 @@
  * Artist "top tracks" was removed from the Web API (Feb 2026), so an artist plays as
  * its artist context, which Spotify fills with that artist's popular songs.
  */
-const { phoneticTokens, titleSimilarity, artistSimilarity } = require('./text');
+const { normalize, phoneticTokens, titleSimilarity, artistSimilarity } = require('./text');
+const { formatTrack } = require('./resolver');
 
 const PLAY_AT = 0.8; // best score needed to play without asking
 const ASK_AT = 0.5; // below this nothing is offered
@@ -212,4 +213,17 @@ async function resolveCollection(req, deps) {
   return result;
 }
 
-module.exports = { resolveCollection, PLAY_AT, ASK_AT };
+/**
+ * The search field of "Up next": what to show for the letters typed so far. Spotify's order is made
+ * for that, so it is kept; the user's own playlists are not in its search and go first.
+ */
+function typed(text, items, mine) {
+  const q = normalize(text);
+  const own = !q ? [] : mine.filter((p) => p.uri && ` ${normalize(p.name)}`.includes(` ${q}`)).slice(0, 2);
+  const songs = items.filter((t) => t.type === 'track' && t.is_playable !== false).slice(0, 5);
+  const lists = items.filter((p) => p.type === 'playlist' && !own.some((o) => o.uri === p.uri)).slice(0, 3);
+  const playlist = (p) => asOption('playlist', p, 0);
+  return [...own.map(playlist), ...songs.map((track) => formatTrack({ track, score: 0 })), ...lists.map(playlist)];
+}
+
+module.exports = { typed, resolveCollection, PLAY_AT, ASK_AT };
