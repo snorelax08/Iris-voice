@@ -73,19 +73,28 @@ check(hear('next', 'play kesariya next').queue === 'next', '"next" loses to "pla
 check(hear('pause', 'queue pause').type === 'pause', 'another command stays');
 check(!hear('play kesariya', 'play kesari').queue, 'a play stays a play');
 
-// "queue X" heard as "kyon X" (real log, 2026-12-27): the song that was found decides.
-const meant = (said, name, ...artists) => C.meantQueue(extractIntent(said).maybeQueue, { name, artists });
-for (const [said, name, artist] of [
-  ['kyon phir le aya dil', 'Phir Le Aya Dil', 'Pritam'],
-  ['ke phir le aaya dil', 'Phir Le Aya Dil (From "Barfi!") - Reprise', 'Pritam'],
-  ['q believer by imagine dragons', 'Believer', 'Imagine Dragons'],
-  ['kyu kesariya', 'Kesariya (From "Brahmastra")', 'Pritam'],
-  ['q fairly', 'Mr. Fairley', 'X']
-]) check(meant(said, name, artist), `"${said}" found ${name} -> queue`);
-for (const [said, name, artist] of [
-  ['kyon', 'Kyon', 'Pritam'], ['kyun main jaagoon', 'Kyun Main Jaagoon', 'Shafqat Amanat Ali'], ['ki kariye', 'Ki Kariye', 'X'],
-  ['kyon na bolo mose mohan', 'Aaj Mausam Bada', 'X'], ['phir le aya dil', 'Phir Le Aya Dil', 'Pritam']
-]) check(!meant(said, name, artist), `"${said}" found ${name} -> play`);
+// "queue X" heard as "kyon X" (real log, 2026-12-27), or a real "Kyon" song (user, 2026-12-28).
+const T = (name, ...artists) => ({ name, artists, uri: name });
+const play = (...t) => ({ action: 'play', track: T(...t) });
+const choose = (...t) => ({ action: 'choose', options: [T(...t)] });
+const none = { action: 'not_found', options: [] };
+for (const [said, full, plain, want] of [
+  ['kyon phir le aya dil', none, play('Phir Le Aya Dil', 'Pritam'), 'queue'],
+  ['ke phir le aaya dil', none, choose('Phir Le Aya Dil (From "Barfi!") - Reprise', 'Pritam'), 'queue'],
+  ['kyon fairle aya dil', none, play('Phir Le Aya Dil', 'Pritam'), 'queue'],
+  ['q believer by imagine dragons', none, play('Believer', 'Imagine Dragons'), 'queue'],
+  ['kyu kesariya', choose('Kyun Kesari', 'X'), play('Kesariya (From "Brahmastra")', 'Pritam'), 'queue'],
+  ['kyon kabira', play('Najater Khon', 'Humayun Kabir Tarif'), play('Kabira', 'Tochi Raina'), 'queue'],
+  ['kyun main jaagoon', play('Kyun Main Jaagoon', 'Shafqat Amanat Ali'), play('Main Jaagoon', 'X'), 'play'],
+  ['ki kariye', play('Ki Kariye', 'X'), none, 'play'],
+  ['kyon hawa', play('Kyon Hawa', 'Lata Mangeshkar'), play('Hawa', 'X'), 'play'],
+  ['kyon na hum tum', play('Kyon', 'Pritam'), play('Na Tum Jaano Na Hum', 'Lucky Ali'), 'play'],
+  ['kyon na hum tum', choose('Kyon', 'Pritam'), play('Na Tum Jaano Na Hum', 'Lucky Ali'), 'ask'],
+  ['q fairly', none, play('Mr. Fairley', 'X'), 'ask'],
+  ['kyon na bolo mose mohan', play('Aaj Mausam Bada', 'X'), none, 'ask'],
+  ['kyon kabira', none, null, 'ask']
+]) check(C.kyonOrQueue(extractIntent(said).maybeQueue, full, plain) === want, `"${said}" -> ${want}`);
+for (const said of ['play kyon na hum tum', 'kyunki tum hi ho', 'phir le aya dil']) check(!extractIntent(said).maybeQueue, `"${said}" is no "queue"`);
 
 // ---- when a song goes to Spotify
 const song = (id) => ({ uri: `spotify:track:${id}`, name: id, artists: ['X'] });

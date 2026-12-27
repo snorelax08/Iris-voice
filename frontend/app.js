@@ -497,24 +497,49 @@ document.addEventListener('DOMContentLoaded', () => {
     let result;
 
     try {
-      const res = await fetch('/api/resolve', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
+      const lookUp = async (body) => {
+        const res = await fetch('/api/resolve', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(body)
+        });
+
+        if (!res.ok) {
+          throw httpError('resolve', res);
+        }
+
+        return res.json();
+      };
+
+      // Two lookups: with "na hum tum" as another hearing of "kyon na hum tum", the wrong song won.
+      const [full, plain] = await Promise.all([
+        lookUp({
           query,
           alternatives,
           implicit,
           noReinterpret: !!fromLlm || !!queue // a command from the LLM would forget the queue
-        })
-      });
+        }),
+        maybeQueue ? lookUp({ query: maybeQueue, alternatives: [], noReinterpret: true }).catch(() => null) : null
+      ]);
 
-      if (!res.ok) {
-        throw httpError('resolve', res);
+      result = full;
+      const meant = maybeQueue && full.action !== 'reinterpret' ? IrisContext.kyonOrQueue(maybeQueue, full, plain) : 'play';
+      if (meant === 'queue') {
+        queue = 'add';
+        result = plain;
+        dlog(`Took "${query}" as "queue ${maybeQueue}"`);
+      } else if (meant === 'ask') {
+        // Not sure it was "queue": offer both readings, so that the music goes on.
+        const seen = new Set();
+        const options = [full, plain].flatMap((r) => (r ? [r.track, ...(r.alternatives || []), ...(r.options || [])] : []))
+          .filter((t) => t && !seen.has(t.uri) && seen.add(t.uri)).slice(0, 3);
+        if (options.length) {
+          const list = options.map((o, i) => `${i + 1}) ${o.name} by ${o.artists.join(', ')}`).join(', ');
+          result = { ...full, action: 'choose', options, message: `Did you mean: ${list}? Say "option one", "two" or "three".` };
+        }
       }
-
-      result = await res.json();
     } catch (err) {
       analytics.capture("song_search_completed", {
         command_id: commandId,
@@ -537,12 +562,6 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       return;
-    }
-
-    const found = result.track || (result.options || [])[0];
-    if (!queue && IrisContext.meantQueue(maybeQueue, found)) {
-      queue = 'add';
-      dlog(`Took "${query}" as "queue ${maybeQueue}"`);
     }
 
     const candidateCount = result.action === "play"
@@ -923,9 +942,9 @@ document.addEventListener('DOMContentLoaded', () => {
           if (intent.queue && !heard.queue && heard.type === 'play_song') alts.push(heard.query);
           // "encore next" beside "queue Kabira Encore next": "next" is no part of the title there.
           if (intent.queue === 'next') alts.forEach((a, i) => { alts[i] = a.replace(/(.) next$/, '$1'); });
-          // First, because the server takes only four.
-          const maybeQueue = intent.queue || intent.answered ? null : [intent, ...others].map((i) => i.maybeQueue).find(Boolean);
-          if (maybeQueue) alts.unshift(maybeQueue);
+          // A hearing with "play" in it settles it: "play kyon ..." is never a misheard "queue".
+          const saidPlay = [intent, ...others].some((i) => i.type === 'play_song' && !i.implicit);
+          const maybeQueue = intent.queue || intent.answered || saidPlay ? null : [intent, ...others].map((i) => i.maybeQueue).find(Boolean);
 
           await resolveAndPlay(
             intent.query,

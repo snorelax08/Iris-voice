@@ -4,6 +4,7 @@
 
 - [x] "Add to the queue", "play next" and the "Up next" list (code + offline tests)
 - [x] After the first voice test: "queue" heard as "kyon", search and plus buttons, drag to reorder, button on the main screen
+- [x] "Kyon" songs ("kyon na hum tum") are not taken for "queue"; Iris asks when it is unclear
 - [ ] `docs/MANUAL_CHECKS.md` "Queue" on the real account
 
 ## Your own playlists by voice (2026-12-27)

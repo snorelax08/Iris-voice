@@ -8,7 +8,7 @@
  * Dependencies are injected (search, llm) so the whole pipeline runs offline in tests.
  */
 const { parseSongRequest, buildSearchQueries, soundsLikeEr } = require('./query');
-const { filterTracks, scoreTracks, pickBestTrack } = require('./rank');
+const { filterTracks, scoreTracks, pickBestTrack, cleanTitleTokens } = require('./rank');
 const { normalize, phonetic, phoneticTokens, artistSimilarity } = require('./text');
 const { extractIntent } = require('../../shared/intent');
 
@@ -42,6 +42,7 @@ async function searchAndRank(req, search, trace, lyricsOn) {
   let decision = { action: 'not_found', confidence: 0, options: [] };
   let firstError = null;
   let anySucceeded = false;
+  let firstHit = null; // Spotify's own first result for the words as said
 
   for (let i = 0; i < queries.length; i += BATCH) {
     const batch = queries.slice(i, i + BATCH);
@@ -64,6 +65,7 @@ async function searchAndRank(req, search, trace, lyricsOn) {
     });
 
     const { kept, dropped: d } = filterTracks([...pool.values()].map((p) => p.track), req);
+    if (i === 0) firstHit = kept[0] || null;
     const keptIds = new Set(kept.map((t) => t.id || t.uri));
     dropped.splice(0, dropped.length, ...d);
     const entries = [...pool.values()].filter((p) => keptIds.has(p.track.id || p.track.uri));
@@ -110,7 +112,19 @@ async function searchAndRank(req, search, trace, lyricsOn) {
     artist: e.details.artistSim === null ? null : Number(e.details.artistSim.toFixed(2)),
     prior: e.details.prior
   }));
-  return { ranked, decision };
+  return { ranked, decision, firstHit };
+}
+
+/**
+ * "kyon na hum tum" is how the song "Kyon" starts: Spotify's own first result has it, but the words
+ * hardly match a one-word title (user, 2026-12-28). True when the first result's title is how the
+ * line begins, with at least two more words after it.
+ */
+function opensWith(req, track) {
+  if (!track || req.lyric || req.versionWanted.length || req.allowJunk || req.readings.some((r) => r.artist)) return false;
+  const said = req.readings[0] ? req.readings[0].title.map(phonetic) : [];
+  const title = cleanTitleTokens(track.name);
+  return title.length > 0 && said.length >= title.length + 2 && title.every((w, i) => w === said[i]);
 }
 
 function dedupeOptions(list) {
@@ -199,7 +213,7 @@ async function resolveSong(input, deps) {
   const early = llmOn && req.lyric && llm.interpret
     ? llm.interpret(input.query, llm.lyricTimeoutMs ? { timeout: llm.lyricTimeoutMs() } : undefined).catch(() => ({ kind: 'unknown', candidates: [] }))
     : null;
-  let { decision, ranked } = await searchAndRank(req, search, trace, lyricsOn);
+  const { decision, ranked, firstHit } = await searchAndRank(req, search, trace, lyricsOn);
   let source = 'heuristic';
 
   let result;
@@ -210,6 +224,15 @@ async function resolveSong(input, deps) {
       alternatives: decision.alternatives.map(formatTrack),
       confidence: decision.confidence
     };
+  }
+
+  if (!result && opensWith(req, firstHit)) {
+    const entry = ranked.find((e) => e.track.uri === firstHit.uri) || { track: firstHit, score: 0 };
+    const track = formatTrack(entry);
+    const others = decision.options.map(formatTrack).filter((o) => o.uri !== track.uri);
+    // Offered, not played: most of the words are not in the title, so it may be another song.
+    result = { action: 'choose', options: dedupeOptions([track, ...others]), confidence: decision.confidence };
+    source = 'first-words';
   }
 
   // Nothing fits the words as written: try the last word as an English "-er". Only a song with

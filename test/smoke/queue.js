@@ -41,6 +41,10 @@ module.exports = async function queue(browser, h) {
     await say(p, 'iris no');
     await waitFor(async () => (await items(p)) === 'Stronger | Iris');
     check((await plays(p)) === before, `${T} ... and the music went on`);
+    // A real "Kyon" song (user, 2026-12-28): not queued as another song, and the music goes on.
+    await say(p, 'iris kyon na hum tum');
+    check(await waitFor(async () => /Kyon[^]*Na Tum Jaano Na Hum/.test(await text(p, '#choices'))), `${T} "kyon na hum tum" offers both readings`);
+    check((await items(p)) === 'Stronger | Iris' && (await plays(p)) === before, `${T} ... and neither plays nor queues by itself`);
     // Without the voice.
     await p.evaluate(() => window.dispatchEvent(new CustomEvent('akon:resolved', { detail: { action: 'x' } })));
     await say(p, 'iris play stronger');

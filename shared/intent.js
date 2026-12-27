@@ -261,7 +261,7 @@
   ];
   // What the recognizers wrote for "queue" at the start of a request (real voice, 2026-12-27:
   // "queue Kabira Encore next" -> "kyon kabir enakauntar next"). "Kyon" also begins real titles.
-  const Q_SOUND = '(?:q|cue|que|kew|kyu|kyoo|kyo|kyon|kyun|kyoon|kyunki|k|ke|ki)';
+  const Q_SOUND = '(?:q|cue|que|kew|kyu|kyoo|kyo|kyon|kyun|kyoon|k|ke|ki)';
   const Q_START = new RegExp('^' + Q_SOUND + ' (.+)$');
   const QUEUE_FRONT = new RegExp('^(?:' + ADD + ' )?(.+?) (?:to|at|on|in) (?:the )?(?:front|top|start|beginning) of ' + THE + Q + '$');
   // These have no "queue" in them, so a title must not fit: "Thank U, Next", "Who's Next".

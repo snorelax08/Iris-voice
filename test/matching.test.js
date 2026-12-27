@@ -257,6 +257,21 @@ const intentNameCases = [
     console.log(`${pass ? 'PASS' : 'FAIL'}  intent name "${text}" -> ${i.intent}`);
   }
 
+  // The song "Kyon" by the line it starts with (user, 2026-12-28), when Spotify's first result has it.
+  const line = async (query, implicit, ...names) => {
+    const r = await resolveSong({ query, implicit }, { search: async () => names.map((n) => T(n, 'Pritam', 60)), llm: noLlm });
+    return `${r.action} ${(r.track || r.options[0] || {}).name}`;
+  };
+  for (const [want, ...args] of [
+    ['choose Kyon', 'kyon na hum tum', false, 'Kyon', 'Tum Tak'],
+    ['choose Kyon', 'kyon na hum tum', true, 'Kyon', 'Tum Tak'],
+    ['play Kyon Na Hum Tum', 'kyon na hum tum', false, 'Kyon', 'Kyon Na Hum Tum'],
+    ['choose Perfect', 'perfect i found a love for me', false, 'Perfect', 'Other Side']
+  ]) {
+    const got = await line(...args);
+    if (got !== want) fails++;
+    console.log(`${got === want ? 'PASS' : 'FAIL'}  first words "${args[0]}"${args[1] ? ' (no "play")' : ''} -> ${got}`);
+  }
   console.log(fails ? `\n${fails} TEST(S) FAILED` : '\nALL TESTS PASSED');
   process.exit(fails ? 1 : 0);
 })();
