@@ -265,8 +265,9 @@
   const Q_START = new RegExp('^' + Q_SOUND + ' (.+)$');
   const QUEUE_FRONT = new RegExp('^(?:' + ADD + ' )?(.+?) (?:to|at|on|in) (?:the )?(?:front|top|start|beginning) of ' + THE + Q + '$');
   // These have no "queue" in them, so a title must not fit: "Thank U, Next", "Who's Next".
+  const ENDS_IN_NEXT = '(?:up|the|thank (?:u|you)|whats|what is|whos|who is|youre|you are|my|one|song|songs|track|gaana|me|some|(?:something|anything|another)(?: else| one| song)?|and|go|skip) next$';
   const PLAY_NEXT = [
-    /^(?:play|put|add) (?!(?:up|the|thank (?:u|you)|whats|what is|whos|who is|youre|you are|my|one|song|songs|track|gaana|me|some|(?:something|anything|another)(?: else| one| song)?|and|go|skip) next$)(.+?) (?:up )?next$/,
+    new RegExp('^(?:play|put|add) (?!' + ENDS_IN_NEXT + ')(.+?) (?:up )?next$'),
     /^(?:play|put|add) (.+?) (?:right )?after (?:this|this one|this song|the current song)$/,
     /^next (?:play|bajao|chalao|lagao) (.+)$/,
     // A title that starts with "kyon" and ends with "next" is not to be expected.
@@ -275,8 +276,17 @@
     new RegExp('^(.+?) (?:is|iss|iske|isake|is gaane ke|is song ke) (?:baad|bad)(?: (?:me|mein|men))? ' + HI_PLAY + '$'),
     new RegExp('^(?:agla|agle|next) (?:gaana|gana|song|track) (.+?) ' + HI_PLAY + '$')
   ];
-  // -> { song, queue: 'add' | 'next' } or null. song '' = the one playing.
+  // Words about the queue itself, which QUEUE_ADD would take for a title: "queue band karo" stopped
+  // no music and queued a song called "Band Karo".
+  const DO_HI = '(?: karo| kar do| kardo| kar| do| hai)*$';
+  const QUEUE_STOP = /^(?:band|bandh)(?: karo| kar do| kardo| kar)$|^(?:roko|rok do)$/;
+  const QUEUE_SKIP = /^(?:(?:skip|go|move)(?: on)? to )?(?:the )?next(?: song| one| track)?$|^(?:skip|agla|agla gaana|agla gana)$/;
+  const QUEUE_ASK = new RegExp('^(?:me |mein |men |main )?(?:(?:whats|what is|what|whos|which|show|show me|see|open|clear|empty|delete|khali|khaali|saaf)(?: is| all)?|' +
+    '(?:kya|kaun sa|kaunsa|kaun|konsa|kitne)(?: kya)?(?: gaana| gaane| gane| songs?)?|(?:what|which|how many) (?:songs?|tracks?|music)(?: is| are| do i have| i have)?)' + DO_HI);
+  const QUEUE_ITSELF = /^(?:show|show me|open|see|clear|empty|delete|whats in) (?:the |my )?(?:queue|up next)$/;
+  // -> { song, queue: 'add' | 'next' }, { ask: true }, { skip: true } or null. song '' = the one playing.
   function queueRequest(t) {
+    if (QUEUE_ITSELF.test(t)) return { ask: true };
     const front = t.match(QUEUE_FRONT);
     if (front) return { song: front[1], queue: 'next' };
     if (/^play\s/.test(t) && !new RegExp(' (?:in|to|on) ' + THE + 'queue$').test(t)) {
@@ -286,7 +296,11 @@
         const m = t.match(p);
         if (!m) continue;
         const song = m[1].replace(/^play /, '');
-        const next = song.match(/^(.+) next$/); // "add kesariya next in the queue"
+        if (QUEUE_STOP.test(song)) return null; // the rules below know it
+        if (QUEUE_SKIP.test(song)) return { skip: true };
+        if (QUEUE_ASK.test(song)) return { ask: true };
+        // "add kesariya next in the queue", but not "add Thank U, Next to the queue"
+        const next = !new RegExp('^' + ENDS_IN_NEXT).test(song) && song.match(/^(.+) next$/);
         return next ? { song: next[1], queue: 'next' } : { song: song, queue: 'add' };
       }
     }
@@ -736,6 +750,8 @@
     //    the music. "Shuffle the queue" and "agla gaana zara chalao" stay the commands they are.
     if (!control(t) && !control(commandCore(canonSpell(t)))) {
       const q = queueRequest(t);
+      if (q && q.skip) return control('next');
+      if (q && q.ask) return clarify('Your queue is under \u201cUp next\u201d. You can see and change it there.');
       if (q) return queued(q);
     }
 

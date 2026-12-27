@@ -73,12 +73,20 @@
     }
 
     // Something else plays now, so what came after the old song is no longer wanted. The queue stays.
+    // -> a function that brings it back, for when the new song could not be played after all
     function release() {
-      if (!taken && !items.some((x) => x.after)) return;
+      if (!taken && !items.some((x) => x.after)) return () => {};
+      const was = { taken, rest: items.filter((x, i) => x.after && !(i === 0 && locked())) };
       taken = null;
       items = items.filter((x, i) => !x.after || (i === 0 && locked()));
       items.forEach((x) => { x.after = false; });
       changed();
+      return () => {
+        if (taken) return;
+        taken = was.taken;
+        items.push(...was.rest);
+        changed();
+      };
     }
 
     // -> false when it is gone from the list, or already with Spotify, which can't give it back

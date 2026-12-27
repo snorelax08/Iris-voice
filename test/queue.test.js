@@ -53,6 +53,15 @@ for (const [said, type, query] of [
   const i = extractIntent(said);
   check(i.type === type && !i.queue && (!query || i.query === query), `"${said}" stays ${i.type} ${i.query || ''}`);
 }
+for (const [said, type, query] of [
+  ['queue band karo', 'pause'], ['skip to next in the queue', 'next'], ['play the next song in the queue', 'next'],
+  ["what's in the queue", 'clarify'], ['what songs are in the queue', 'clarify'], ['queue khali karo', 'clarify'], ['queue mein kya hai', 'clarify'], ['clear the queue', 'clarify'],
+  ['add Thank U Next to the queue', 'play_song', 'thank u next'], ['queue Thank U Next', 'play_song', 'thank u next'],
+  ['add What Makes You Beautiful to the queue', 'play_song', 'what makes you beautiful'], ['queue Kya Mujhe Pyaar Hai', 'play_song', 'kya mujhe pyaar hai'], ['queue Band Baaja', 'play_song', 'band baaja']
+]) {
+  const i = extractIntent(said);
+  check(i.type === type && (type === 'play_song' ? i.queue === 'add' && i.query === query : !i.queue), `"${said}" -> ${i.type} ${i.query || ''}`);
+}
 const opt = extractIntent('add option two to the queue');
 check(opt.type === 'select_option' && opt.index === 1 && opt.queue === 'add', '"add option two to the queue" picks and queues');
 
@@ -67,6 +76,7 @@ for (const said of ['add songs by Arijit to the queue', 'queue some sad songs', 
   check(p.do === 'ask' && p.awaiting && p.awaiting.queue === 'add', `"${said}" asks for one song`);
   if (p.awaiting) check(C.answer(extractIntent('Kesariya'), { ...p.awaiting, at: 0 }, 1).queue === 'add', '... and the answer is queued, not played');
 }
+check(C.answer(extractIntent('play Kesariya next'), { kind: 'song', queue: 'add', at: 0 }, 1).queue === 'next', 'an answer can say "next" itself');
 const hear = (said, ...others) => C.queueHearings(extractIntent(said), others.map(extractIntent));
 check(hear('add kesariya to the few', 'add kesariya to the queue').queue === 'add', 'one hearing of the queue is enough');
 check(hear('next', 'play kesariya next').queue === 'next', '"next" loses to "play kesariya next"');
@@ -197,6 +207,13 @@ function make(o = {}) {
   check(mark(s.q) === 'b+', "Spotify's own turn of a song counts as its turn");
   s.q.add(song('q')); s.q.release();
   check(mark(s.q) === 'q' && s.q.tail() === null, 'another play ends "After that" and keeps the queue');
+  s = aft();
+  await s.q.onSong(at('now', 1000));
+  s.q.add(song('q')); s.q.take(['a', 'b'].map(long)); s.q.move(s.id('b'), 0);
+  const back = s.q.release();
+  check(mark(s.q) === 'q', 'a new play takes "After that" away');
+  back();
+  check(mark(s.q) === 'q b+ a+' && s.q.isTaken('spotify:track:a'), '... and it comes back when that play fails');
   s = make();
   s.q.add(song('a')); s.q.addAll([song('b'), song('c')]);
   check(names(s.q) === 'a b c', 'a whole playlist goes behind the queue');

@@ -456,7 +456,10 @@ document.addEventListener('DOMContentLoaded', () => {
   async function queueTrack(track, how, seq, commandId, alternatives = []) {
     if (track.kind) { askUser('I can only queue one song at a time. Which song?', seq, { kind: 'song', queue: how }); return; }
     const playing = await SpotifyController.currentState().catch(() => null);
-    if (seq !== commandSeq) return;
+    if (seq !== commandSeq) { // a newer command must not cancel it
+      if (playing) SpotifyController.queueAdd(track, how === 'next');
+      return;
+    }
     if (!playing) { // nothing to wait for
       pending.queue = null;
       await playResolved(track, seq, commandId);
@@ -582,6 +585,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (seq !== commandSeq) {
       // Songs queued in quick succession: the next one must not cancel this one.
       if (queue && result.action === 'play') SpotifyController.queueAdd(result.track, queue === 'next');
+      else if (queue) dlog(`Not queued, because I wasn't sure which song: "${query}"`, 'error'); // also a toast
       return;
     }
 
@@ -854,7 +858,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // With nothing playing it would wait for ever, so it plays, as it does by voice.
     if (play || !(await SpotifyController.currentState().catch(() => null))) {
       done(`Playing ${track.name}.`);
-      playResolved(track, ++commandSeq, createCommandId());
+      setPending([track], 0); // else "no, not that one" would mean an older request
+      try {
+        await playResolved(track, ++commandSeq, createCommandId());
+      } catch (err) {
+        dlog(`Playing from "Up next" failed: ${err.message}`, 'warn');
+        done('That didn\u2019t work. Try again.');
+      }
       return;
     }
     if (track.kind !== 'playlist') {
@@ -985,7 +995,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
           if (opts[intent.index]) {
             pending.current = intent.index;
-            const how = intent.queue || pending.queue;
+            if (intent.queue) pending.queue = intent.queue; // "no, not that one" is about the queue then
+            const how = pending.queue;
             if (how) await queueTrack(opts[intent.index], how, seq, commandId);
             else await playResolved(opts[intent.index], seq, commandId);
           } else if (opts.length > 1 || /^(option|choice)\b|^(?!number).+\s(one|option|wala|vala|waala)$/.test(intent.fallbackQuery)) {

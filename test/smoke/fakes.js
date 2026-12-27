@@ -136,7 +136,7 @@
           setTimeout(() => { if (p.state) p._set({ track_window: Object.assign({}, p.state.track_window, { next_tracks: next() }) }); }, 200);
           return Promise.resolve(new Response(null, { status: 204 }));
         }
-        const rest = ['rest1', 'rest2'].map((n) => ({ uri: `spotify:track:${n}`, name: n, duration_ms: 180000, artists: [{ name: 'Album Artist' }], album: { images: [] } }));
+        const rest = ['rest1', 'rest2', ...(window.__more || [])].map((n) => ({ uri: `spotify:track:${n}`, name: n, duration_ms: 180000, artists: [{ name: 'Album Artist' }], album: { images: [] } }));
         return Promise.resolve(new Response(JSON.stringify({ queue: next().map((t) => ({ uri: t.uri, name: t.name, artists: [] })).concat(rest, rest) }), { status: 200 }));
       }
       if (u.includes('/me/player/play') && opts.body) {

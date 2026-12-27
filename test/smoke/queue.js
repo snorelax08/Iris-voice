@@ -186,6 +186,38 @@ module.exports = async function queue(browser, h) {
     check(await waitFor(async () => (await items(p)) === 'Believer'), `${T} works while paused`);
     await sleep(300);
     check((await plays(p)) === n && (await text(p, '#playbackStatus')) === 'Paused', `${T} ... and stays paused`);
+    // From the code review. "No" after the plus of an option is about the queue, not the music.
+    await p.evaluate(() => SpotifyController.queueItems().forEach((i) => SpotifyController.queueRemove(i.id)));
+    await say(p, 'iris play stronger');
+    await waitFor(() => p.$('#choices .q-add'));
+    await p.click('#choices .q-add');
+    await waitFor(async () => (await items(p)) === 'Stronger');
+    const quiet = await plays(p);
+    await say(p, 'iris no');
+    check(await waitFor(async () => /^Stronger \(What/.test(await items(p))) && (await plays(p)) === quiet, `${T} "no" after a tapped plus queues the next option (${await items(p)})`);
+    // A playlist played from the panel: "no" must not go back to the older request.
+    await p.click('#dockQueue');
+    await search('believer');
+    await p.click('#findList li:nth-child(3) .q-play');
+    check(await waitFor(() => p.evaluate(() => window.__plays[window.__plays.length - 1].context_uri === 'spotify:playlist:mix')), `${T} a playlist can be played from the panel`);
+    await sleep(300);
+    const played = await plays(p);
+    await say(p, 'iris no');
+    await sleep(400);
+    check((await plays(p)) === played, `${T} ... and "no" skips, and plays nothing of the older request`);
+    // The list on screen is a moment old: the song that has just begun is not taken along.
+    await p.evaluate(() => { SpotifyController.queueItems().forEach((i) => SpotifyController.queueRemove(i.id)); window.__queued.length = 0; window.__player._ctx = 'spotify:artist:x'; window.__player._play('spotify:track:one'); });
+    await waitFor(async () => (await afters()) === 'rest1,rest2');
+    check(await p.evaluate(() => { window.__player._play('spotify:track:rest1'); SpotifyController.queueMove('spotify:track:rest2', 0, true); return SpotifyController.queueItems().map((i) => i.name).join(); }) === 'rest2', `${T} the song that has just begun is not queued again`);
+    await p.evaluate(() => { SpotifyController.queueItems().forEach((i) => SpotifyController.queueRemove(i.id)); SpotifyController.queueAdd({ uri: 'spotify:track:rest1', name: 'rest1' }); window.__player._set({ position: 60000 }); });
+    const again = await p.evaluate(() => SpotifyController.control('next'));
+    check(again.verified === true, `${T} "next" into the same song again counts as done`);
+    // An artist: Spotify can't be sent to one of its songs, so what is behind them plays as a list.
+    await p.evaluate(() => { SpotifyController.queueMove('spotify:track:rest2', 0, true); window.__more = ['rest3']; });
+    await say(p, 'iris next');
+    await waitFor(async () => (await text(p, '#dockTitle')) === 'spotify:track:rest2', 5000);
+    await say(p, 'iris next');
+    check(await waitFor(() => p.evaluate(() => { const b = window.__plays[window.__plays.length - 1]; return b.uris && b.uris.includes('spotify:track:rest3') && !b.uris.includes('spotify:track:rest2'); }), 5000), `${T} after an artist's reordered songs come others, not the same again (${JSON.stringify(await p.evaluate(() => window.__plays[window.__plays.length - 1]))})`);
     check(state.errors.length === 0, `${T} no page errors ${state.errors.join(' | ')}`);
     await ctx.close();
   }

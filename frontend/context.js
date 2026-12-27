@@ -198,7 +198,7 @@
       case 'song': {
         // Keep what the first request already said: "that song by Arijit" + "Kesariya".
         const extra = [awaiting.artist, awaiting.from].filter((w) => w && !q.includes(w.toLowerCase()));
-        return Object.assign(reply, { query: [q].concat(extra).join(' ') }, awaiting.queue ? { queue: awaiting.queue } : {});
+        return Object.assign(reply, { query: [q].concat(extra).join(' ') }, awaiting.queue && !intent.queue ? { queue: awaiting.queue } : {});
       }
       case 'artist':
         return Object.assign(reply, { intent: 'PLAY_ARTIST', entities: { collection: 'artist', artist: q } });
