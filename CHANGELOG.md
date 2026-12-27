@@ -6,7 +6,9 @@ Tested with a stand-in Spotify only; the real one is in `docs/MANUAL_CHECKS.md` 
 
 - "Add Kesariya to the queue", "queue Kesariya", "play Kesariya next" and "add this to the queue" no longer stop the music. In Hinglish: "Kesariya queue mein daal do", "iske baad Kesariya bajao". Before, "queue Kesariya" played it at once.
 - "Up next" is a button beside the artist on the main screen. It shows the queue and what follows it. A cross takes a song out; drag a song, or use the arrow keys on its handle, to move it.
-- Without the voice: "Up next" has a search field, and each "Did you mean" option has a plus that queues it.
+- The search field in "Up next" shows songs and playlists while you type, your own playlists first. A song's plus queues it; a playlist can be played, or its first 50 songs queued. Spotify doesn't let apps read every playlist: such a one can only be played.
+- "After that" (the rest of the album or playlist) can be reordered, thinned out, and mixed with the queue by dragging. Spotify can't reorder it, so from the first move Iris plays those songs (up to 20) in your order, then lets Spotify go on behind them. Playing something else or changing shuffle brings Spotify's order back.
+- Each "Did you mean" option has a plus that queues it.
 - From the first real voice test: "queue Phir Le Aya Dil" was heard as "kyon phir le aya dil", "q ..." or "ke ...", and replaced the song. "kyon X next" now queues X. For "kyon X" Iris looks up both "kyon X" and X: a sure match with "Kyon" in its title plays ("Kyun Main Jaagoon"), else X is queued when it is a song's whole title, else Iris asks and the music goes on. Before, "kyon na hum tum" (the song "Kyon") would have queued "Na Tum Jaano Na Hum". "play kyon ..." always plays.
 - A song asked for by the line it starts with ("play kyon na hum tum" for "Kyon") is offered first when it is Spotify's own first result and its title is how the line begins.
 - In the same log the on-device "q fairle" ran instead of the online "kyon phir le aya dil", because "ph" and "f" did not count as one sound. They do now.

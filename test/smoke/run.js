@@ -123,6 +123,20 @@ async function newPage(browser, { loggedIn = true, viewport = { width: 1440, hei
       await new Promise((res) => setTimeout(res, 120));
       return route.fulfill({ status: r.status || 200, contentType: 'application/json', body: JSON.stringify(r.body) });
     }
+    if (p === '/api/search') {
+      const q = JSON.parse(req.postData() || '{}').text.toLowerCase();
+      (state.searches = state.searches || []).push(q);
+      await new Promise((res) => setTimeout(res, 80));
+      if (q === 'fail') return route.fulfill({ status: 502, contentType: 'application/json', body: '{}' });
+      const mix = (id, name, by) => ({ ...ctxOpt('playlist', id, name, `Playlist by ${by}`) });
+      const results = 'believer'.startsWith(q) ? [T.believer, T.believerLive, mix('mix', 'Believer Mix', 'Someone'), mix('shut', 'Believer Radio', 'Spotify')] : [];
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ results }) });
+    }
+    if (p === '/api/playlist-songs') {
+      const { id } = JSON.parse(req.postData() || '{}');
+      if (id === 'shut') return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ tracks: [T.kyon, T.naTum] }) });
+    }
     if (p === '/api/collection') {
       const body = JSON.parse(req.postData() || '{}');
       state.collections.push(body);

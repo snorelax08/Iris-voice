@@ -281,7 +281,7 @@ The first number is the fairer one. One of its 58 was a sentence Iris was delibe
 |---|---|
 | Songs, artists, albums, playlists, "that again" | Checked |
 | Pause, next, volume, shuffle, repeat | Checked |
-| Queueing songs | Not checked yet |
+| Queueing songs, and the "Up next" list | Not checked yet |
 | Follow-up questions | Checked |
 | Waking up and taking commands over music | Checked with one person's voice, in one room |
 | Mood, genre and activity requests | Partly checked |

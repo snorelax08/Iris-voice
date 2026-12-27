@@ -263,3 +263,7 @@ Needs Spotify Premium. Play a song first, with more songs after it (an album or 
 | 9a | Say "Iris, play Kyon Na Hum Tum", then the same without "play". | Both times Iris asks, and the first option is "Kyon" (Barfi!). The music goes on until you pick. |
 | 10 | In "Up next", search for a song and tap its plus. Drag songs up and down, on the laptop and on a phone. | The list keeps the new order, and the songs play in it. |
 | 11 | Queue three songs, play the first with "next", then play a song that isn't in the queue. | After that song the queue goes on with the second one, not with the song's album. |
+| 12 | In "Up next", type a few letters of a song, then of one of your own playlists. | Results come while you type, your playlist first. |
+| 13 | Tap the plus of your own playlist, then the play button of a public one. | The first adds its songs to the queue and the music goes on. The second plays. |
+| 14 | Play a playlist, open "Up next", and drag two songs in "After that". Say "Iris, next" a few times. | The songs play in your order, each once. |
+| 15 | Remove all but one song from "After that", then skip past that one. | The playlist goes on behind the songs that were listed, without repeating them. |

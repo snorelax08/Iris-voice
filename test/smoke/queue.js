@@ -54,17 +54,33 @@ module.exports = async function queue(browser, h) {
     await p.click('#choices .choice-row:nth-child(2) .q-add');
     check(await waitFor(async () => /\| Stronger \(What/.test(await items(p))) && (await plays(p)) === before, `${T} the plus beside an option queues it`);
     await p.click('#dockQueue');
-    await p.fill('#queueText', 'believer');
-    await p.keyboard.press('Enter');
-    await waitFor(() => p.$('#findList .q-add'));
+    // While typing, without Enter: one search for a quick word, and songs and playlists.
+    await p.focus('#queueText');
+    await p.keyboard.type('belie', { delay: 40 });
+    check(await waitFor(async () => (await p.$$('#findList li')).length === 4), `${T} results come while typing`);
+    check(state.searches.join() === 'belie', `${T} ... with one search, not one for each letter (${state.searches})`);
     await sleep(400);
     await shot(p, `${vp.tag}-search`);
+    check(await p.evaluate(() => { const d = document.getElementById('upNext'); return d.scrollWidth <= d.clientWidth; }), `${T} the results fit`);
     await p.click('#findList li:nth-child(1) .q-add');
     check(await waitFor(async () => /\| Believer$/.test(await items(p))) && (await plays(p)) === before, `${T} a song found in the panel goes into the queue`);
     check((await p.$$('#findList li')).length === 0, `${T} ... and the search is ready for another`);
+    const search = async (q) => { await p.fill('#queueText', q); await waitFor(async () => (await p.$$('#findList li')).length > 0, 1500); };
+    await search('believer');
+    await p.click('#findList li:nth-child(4) .q-add');
+    check(await waitFor(async () => /let Iris read/.test(await text(p, '#findNote'))), `${T} a playlist that Spotify keeps closed says so`);
+    await search('believer');
+    await p.click('#findList li:nth-child(3) .q-add');
+    check(await waitFor(async () => /\| Kyon \| Na Tum Jaano Na Hum$/.test(await items(p))) && /Added 2 songs/.test(await text(p, '#findNote')), `${T} a playlist's songs go into the queue`);
+    check((await plays(p)) === before, `${T} ... and the music goes on`);
+    await p.click('#queueList li:nth-child(6) .q-remove');
+    await p.click('#queueList li:nth-child(5) .q-remove');
     await p.fill('#queueText', 'nothing like it');
-    await p.keyboard.press('Enter');
     check(await waitFor(async () => /Nothing found/.test(await text(p, '#findNote'))), `${T} the search says when it finds nothing`);
+    await p.fill('#queueText', 'fail');
+    check(await waitFor(async () => /Search failed/.test(await text(p, '#findNote'))), `${T} ... and when it fails`);
+    await p.fill('#queueText', '');
+    check((await text(p, '#findNote')) === '', `${T} an empty field shows nothing`);
     await p.click('#queueList li:nth-child(4) .q-remove');
     await p.click('#queueList li:nth-child(3) .q-remove');
     await p.click('#upNextClose');
@@ -98,20 +114,45 @@ module.exports = async function queue(browser, h) {
     check(!(await calls(p)).includes('nextTrack'), `${T} ... without skipping the song`);
     await p.click('#queueList li:nth-child(2) .q-remove');
     check(await waitFor(async () => (await names(p)) === 'Stronger'), `${T} the cross removes a song`);
+    // "After that": Spotify's songs, moved by hand.
+    const afters = () => p.$$eval('#afterList .choice-title', (l) => l.map((x) => x.textContent).join());
+    const dragTo = async (a, b, dy = 0) => {
+      const [x, y] = await at(a); const [, to] = await at(b);
+      await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x, (y + to) / 2, { steps: 5 }); await p.mouse.move(x, to + dy, { steps: 5 }); await p.mouse.up();
+    };
+    await (await p.$('#afterList li:nth-child(1) .q-grip')).click();
+    check(await p.evaluate(() => SpotifyController.queueItems().length === 1), `${T} a click on a handle changes nothing`);
+    await dragTo('#afterList li:nth-child(1) .q-grip', '#afterList li:nth-child(2) .q-grip', 5);
+    check((await afters()) === 'rest2,rest1' && (await items(p)) === 'Stronger | rest2 | rest1', `${T} "After that" can be reordered (${await afters()})`);
+    check((await text(p, '#dockQueue')) === 'Up next (1)', `${T} ... and does not count as the queue`);
+    await dragTo('#afterList li:nth-child(2) .q-grip', '#queueList li:nth-child(1) .q-grip', -5);
+    check((await names(p)) === 'rest1 | Stronger' && (await afters()) === 'rest2', `${T} a song can be dragged from there into the queue (${await names(p)})`);
+    await sleep(200);
+    await shot(p, `${vp.tag}-after`);
+    await p.focus('#queueList li:nth-child(1) .q-grip');
+    await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown');
+    check((await names(p)) === 'Stronger' && (await afters()) === 'rest2,rest1', `${T} ... and back with the arrow keys (${await afters()})`);
+    await p.click('#afterList li:nth-child(2) .q-remove');
+    check((await afters()) === 'rest2' && (await plays(p)) === before, `${T} a song can be taken out of it`);
     await p.keyboard.press('Escape');
     check(await waitFor(async () => !(await visible(p, '#upNext'))), `${T} Escape closes it`);
 
     // Skipping: the queued song first, two quick skips pass two songs.
     await say(p, 'iris add iris to the queue');
-    await waitFor(async () => (await items(p)) === 'Stronger | Iris');
+    check(await waitFor(async () => (await items(p)) === 'Stronger | Iris | rest2'), `${T} a queued song goes before what follows`);
     await say(p, 'iris next');
     check(await waitFor(async () => (await text(p, '#dockTitle')) === 'Stronger', 5000), `${T} "next" plays the queued song`);
-    check(await waitFor(async () => (await items(p)) === 'Iris'), `${T} ... which leaves the list`);
+    check(await waitFor(async () => (await items(p)) === 'Iris | rest2'), `${T} ... which leaves the list`);
     await say(p, 'iris queue believer');
-    await waitFor(async () => (await items(p)) === 'Iris | Believer');
+    await waitFor(async () => (await items(p)) === 'Iris | Believer | rest2');
     await p.evaluate(() => { document.getElementById('dockNext').click(); document.getElementById('dockNext').click(); });
     check(await waitFor(async () => (await text(p, '#dockTitle')) === 'Believer', 8000), `${T} two quick skips pass two songs`);
-    check((await items(p)) === '' && (await queued(p)) === 3, `${T} each song was sent once (${await queued(p)})`);
+    check((await items(p)) === 'rest2' && (await queued(p)) === 3, `${T} each song was sent once (${await queued(p)})`);
+    // The last song that was moved, then Spotify's list goes on behind the songs that played.
+    await say(p, 'iris next');
+    check(await waitFor(async () => (await text(p, '#dockTitle')) === 'spotify:track:rest2' && (await items(p)) === '', 5000), `${T} what follows plays in the new order`);
+    await say(p, 'iris next');
+    check(await waitFor(() => p.evaluate(() => { const b = window.__plays[window.__plays.length - 1]; return b.offset && b.offset.uri === 'spotify:track:rest2' && b.position_ms === 179500; }), 5000), `${T} then Spotify goes on after them`);
 
     // Another song in between: the queue waits, and goes on after it.
     for (const n of ['stronger next', 'iris next']) { await say(p, `iris play ${n}`); if (n[0] === 's') { await waitFor(() => p.$('#choices .choice-num')); await say(p, 'iris option one'); } await sleep(200); }
@@ -133,7 +174,7 @@ module.exports = async function queue(browser, h) {
     await say(p, 'iris queue iris');
     await waitFor(async () => (await items(p)) === 'Iris');
     await p.evaluate(() => window.__player._set({ position: 200000 }));
-    check(await waitFor(async () => (await queued(p)) === 4 + extra), `${T} near the end the next song goes to Spotify`);
+    check(await waitFor(async () => (await queued(p)) === 5 + extra), `${T} near the end the next song goes to Spotify`);
     await p.evaluate(() => window.__player._move('next'));
     check(await waitFor(async () => (await items(p)) === ''), `${T} and leaves the list when it starts`);
 

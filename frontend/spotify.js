@@ -61,8 +61,11 @@ const SpotifyController = (() => {
       const list = await spotifyQueue();
       return list && list.some((t) => t.uri === uri);
     },
-    changed: () => { try { window.dispatchEvent(new CustomEvent('iris:queue')); } catch (e) { /* ignore */ } }
+    changed: () => { try { window.dispatchEvent(new CustomEvent('iris:queue')); } catch (e) { /* ignore */ } },
+    past: (last) => { if (!lastState || lastState.repeat_mode !== 2) playBehind(last, wanted); }
   });
+  let coming = [];           // the newest "After that" songs, for when the user moves one
+  let takenFrom = null;      // the play body (context or uris) that they came from
   const AWAY_MS = 20000;     // page hidden for this long: Spotify may have dropped the player
   let accessToken = null;
   let onStateChangeCallback = null;
@@ -194,6 +197,7 @@ const SpotifyController = (() => {
       const t = window.IrisContext && IrisContext.trackFromState(state);
       if (t) {
         const linked = state.track_window.current_track.linked_from;
+        if (lastState && lastState.shuffle !== state.shuffle) waiting.release(); // Spotify's order is a new one
         lastState = state;
         lastSong = {
           uri: t.uri, asked: (linked && linked.uri) || t.uri, context: t.contextUri,
@@ -503,6 +507,7 @@ const SpotifyController = (() => {
 
     let useContext = !!contextUri;
     queue = null;
+    waiting.release();
     let res = await sendPlay(() => attemptPlay(useContext), mine);
     if (!res) return null;
     if (!deviceId) return false; // no new player either
@@ -538,6 +543,7 @@ const SpotifyController = (() => {
         body: JSON.stringify({ context_uri: contextUri })
       });
     queue = null;
+    waiting.release();
     let res = await sendPlay(attempt, mine);
     if (!res) return null;
     if (!deviceId) return false; // no new player either
@@ -563,6 +569,7 @@ const SpotifyController = (() => {
         body: JSON.stringify({ uris: uris.slice(0, 50), position_ms: 0 })
       });
     queue = uris.slice(0, 50);
+    waiting.release();
     let res = await sendPlay(attempt, mine);
     if (!res) return null;
     if (!deviceId) return false; // no new player either
@@ -668,7 +675,11 @@ const SpotifyController = (() => {
   // SDK instance, so it can't be misrouted to another device.
   let skipping = null;
   async function nextTrack() {
-    if (!waiting.size() && !skipping) return skip();
+    if (!waiting.size() && !skipping) {
+      const last = waiting.tail();
+      if (last) waiting.release();
+      return (last && (await playBehind(last, wanted))) || skip();
+    }
     // One at a time: two quick skips must pass two waiting songs, not the same one twice.
     const mine = wanted;
     const turn = (skipping || Promise.resolve()).then(() => skipToWaiting(mine));
@@ -677,7 +688,10 @@ const SpotifyController = (() => {
   }
 
   async function skipToWaiting(mine) {
+    const first = waiting.items()[0];
+    const twice = first && !first.sent && (await nextInPlayer(first.uri)); // the album has it next as well
     const uri = (await waiting.handOver()) && waiting.sent() ? waiting.sent().uri : null;
+    if (uri && twice) await sleep(700); // so the look below can't tell: or the album's copy plays, then this one
     // Spotify doesn't promise that calls take effect in order, so look before skipping.
     if (uri && !(await until(() => nextInPlayer(uri), 2000))) log('The player does not show the queued song yet — skipping anyway', 'warn');
     if (mine !== wanted) return null; // a pause or another play came meanwhile
@@ -724,10 +738,40 @@ const SpotifyController = (() => {
     if (!lastSong || lost) return [];
     const list = await spotifyQueue();
     const first = waiting.sent();
-    return list && IrisQueue.after(list, first && first.uri, lastSong.uri).map((t) => {
+    if (!list) return null;
+    coming = IrisQueue.after(list, first && first.uri, lastSong.uri).filter((t) => !waiting.isTaken(t.uri)).map((t) => {
       const images = ((t.album && t.album.images) || []).slice().sort((a, b) => (a.width || 0) - (b.width || 0));
-      return { uri: t.uri, name: t.name, artists: (t.artists || []).map((a) => a.name), art: (images[0] || {}).url || null };
+      return { uri: t.uri, name: t.name, artists: (t.artists || []).map((a) => a.name), art: (images[0] || {}).url || null, duration: t.duration_ms || 0 };
     });
+    return coming;
+  }
+
+  // An "After that" song has no id until the list is Iris's own: then its uri names it.
+  function ownItem(key, after) {
+    if ((after || typeof key === 'string') && !waiting.items().some((x) => x.after)) {
+      takenFrom = queue ? { uris: queue } : lastSong && lastSong.context ? { context_uri: lastSong.context } : null;
+      waiting.take(coming);
+    }
+    if (typeof key !== 'string') return key;
+    return (waiting.items().find((x) => x.after && x.uri === key) || {}).id;
+  }
+  // -> the song's id in the list now, or false
+  function queueMove(key, to, after) {
+    const id = ownItem(key, after);
+    return waiting.move(id, to, after) && id;
+  }
+  const queueRemove = (key) => waiting.remove(ownItem(key));
+
+  // Iris played the "After that" songs in the user's order, and Spotify would now play them again.
+  // Starting the last one just before its end makes Spotify go on with what follows it.
+  async function playBehind(last, mine) {
+    if (!takenFrom || !deviceId || !last.duration) return false;
+    const res = await sendPlay(() => apiRequest(`https://api.spotify.com/v1/me/player/play?device_id=${deviceId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ ...takenFrom, offset: { uri: last.uri }, position_ms: Math.max(0, last.duration - 500) })
+    }, 0), mine);
+    log(res && res.ok ? `Went on after ${last.uri}` : `Could not go on after ${last.uri}`, res && res.ok ? 'info' : 'warn');
+    return !!(res && res.ok);
   }
 
   async function skip() {
@@ -971,8 +1015,9 @@ const SpotifyController = (() => {
     activate,
     isStranded: () => stranded,
     queueAdd: waiting.add,
-    queueRemove: waiting.remove,
-    queueMove: waiting.move,
+    queueAddAll: waiting.addAll,
+    queueRemove,
+    queueMove,
     queueItems: waiting.items,
     comingUp,
     setShuffle,

@@ -126,9 +126,8 @@
       <button id="upNextClose" class="icon-btn" type="button">Close</button>
     </div>
     <form id="queueFind" class="q-find" role="search">
-      <input id="queueText" type="search" maxlength="150" autocomplete="off" enterkeyhint="search" placeholder="Add a song"
-        aria-label="Song to add to the queue" />
-      <button class="btn secondary" type="submit">Search</button>
+      <input id="queueText" type="search" maxlength="150" autocomplete="off" enterkeyhint="search" placeholder="Search songs and playlists"
+        aria-label="Search songs and playlists for the queue" />
     </form>
     <p id="findNote" class="drawer-note" role="status"></p>
     <ol id="findList" class="q-list"></ol>
@@ -136,7 +135,7 @@
     <ol id="queueList" class="q-list"></ol>
     <p id="queueNote" class="drawer-note" aria-live="polite"></p>
     <div id="afterPart" class="hidden">
-      <h3>After that</h3>
+      <h3 id="afterTitle">After that</h3>
       <ol id="afterList" class="q-list"></ol>
     </div>
   </aside>

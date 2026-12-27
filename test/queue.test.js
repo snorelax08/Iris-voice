@@ -160,6 +160,47 @@ function make(o = {}) {
   await s.q.onSong(at('y', 0));
   check(names(s.q) === 'b', 'a song that played unseen does not block the rest');
 
+  // "After that": Spotify's list becomes Iris's own when the user moves one of its songs.
+  const jumps = [];
+  const long = (n) => ({ ...song(n), duration: 200000 });
+  const mark = (q) => q.items().map((i) => i.name + (i.after ? '+' : '') + (i.sent ? '*' : '')).join(' ');
+  const aft = () => { const x = make({ past: (last) => jumps.push(last.name) }); x.id = (n) => x.q.items().find((i) => i.name === n).id; return x; };
+  s = aft();
+  s.q.add(song('q'));
+  await s.q.onSong(at('now', 1000));
+  s.q.take(['a', 'b', 'c'].map(long)); s.q.take([long('z')]);
+  s.q.move(s.id('c'), 0);
+  check(mark(s.q) === 'q c+ a+ b+', 'a song in "After that" can be moved');
+  s.q.add(song('r'));
+  check(mark(s.q) === 'q r c+ a+ b+', 'the queue stays before it');
+  s.q.move(s.id('b'), 1, false); s.q.move(s.id('q'), 9, true);
+  check(mark(s.q) === 'b r c+ a+ q+', 'songs can go from one part to the other');
+  s.q.remove(s.id('q')); s.q.remove(s.id('r')); s.q.remove(s.id('b'));
+  await s.q.handOver();
+  s.q.add(song('t'));
+  check(mark(s.q) === 'c* t a+', 'a new song goes behind the one Spotify has, and before the rest');
+  await s.q.onSong(at('c', 0));
+  await s.q.handOver(); await s.q.onSong(at('t', 0));
+  check(!jumps.length && s.q.tail() === null, 'no jump while songs wait');
+  await s.q.handOver(); await s.q.onSong(at('a', 0));
+  check(!jumps.length && s.q.tail().name === 'c' && !s.q.size(), 'the last one plays');
+  await s.q.onSong(at('a', 60000)); await s.q.onSong(at('a', 0));
+  check(!jumps.length, 'starting it over is no jump');
+  await s.q.onSong(at('a', 199000)); await s.q.onSong(at('a', 0));
+  check(jumps.join() === 'c' && s.q.tail() === null, "Spotify's own copy after it is jumped over");
+  await s.q.onSong(at('b', 0));
+  check(jumps.length === 1, '... once');
+  s = aft();
+  await s.q.onSong(at('now', 1000));
+  s.q.take(['a', 'b'].map(long)); s.q.move(s.id('b'), 0);
+  await s.q.onSong(at('a', 0));
+  check(mark(s.q) === 'b+', "Spotify's own turn of a song counts as its turn");
+  s.q.add(song('q')); s.q.release();
+  check(mark(s.q) === 'q' && s.q.tail() === null, 'another play ends "After that" and keeps the queue');
+  s = make();
+  s.q.add(song('a')); s.q.addAll([song('b'), song('c')]);
+  check(names(s.q) === 'a b c', 'a whole playlist goes behind the queue');
+
   s = make();
   s.q.add(song('now'));
   await s.q.onSong(at('now', 185000)); await settle();

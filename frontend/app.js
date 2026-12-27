@@ -831,32 +831,46 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // The search field in "Up next": a way into the queue without the voice.
+  const post = async (name, body) => {
+    const res = await fetch(`/api/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) throw Object.assign(httpError(name, res), { status: res.status });
+    return res.json();
+  };
+
   window.addEventListener('iris:find', async (e) => {
     const { text, done } = e.detail;
     try {
-      const res = await fetch('/api/resolve', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: text, alternatives: [], implicit: false, noReinterpret: true })
-      });
-      if (!res.ok) throw httpError('resolve', res);
-      const r = await res.json();
-      const songs = (r.track ? [r.track, ...(r.alternatives || [])] : r.options || []).filter((t) => t && !t.kind);
-      done(songs, songs.length ? '' : `Nothing found for \u201c${text}\u201d.`);
+      const { results } = await post('search', { text });
+      done(results, results.length ? '' : `Nothing found for \u201c${text}\u201d.`);
     } catch (err) {
-      dlog(`Queue search failed: ${err.message}`, 'error');
+      dlog(`Queue search failed: ${err.message}`, 'warn');
       done([], err.say || 'Search failed. Try again.');
     }
   });
 
+  // A song or a playlist found in "Up next". `play`: a playlist, now. Else into the queue.
   window.addEventListener('iris:enqueue', async (e) => {
-    const track = e.detail.track;
+    const { track, play, done } = e.detail;
     // With nothing playing it would wait for ever, so it plays, as it does by voice.
-    if (await SpotifyController.currentState().catch(() => null)) {
+    if (play || !(await SpotifyController.currentState().catch(() => null))) {
+      done(`Playing ${track.name}.`);
+      playResolved(track, ++commandSeq, createCommandId());
+      return;
+    }
+    if (track.kind !== 'playlist') {
       SpotifyController.queueAdd(track, false);
       dlog(`Queue: ${who(track)} (tapped)`);
-    } else {
-      playResolved(track, ++commandSeq, createCommandId());
+      done(`Added ${track.name}.`);
+      return;
+    }
+    try {
+      const { tracks } = await post('playlist-songs', { id: track.id });
+      if (tracks.length) SpotifyController.queueAddAll(tracks);
+      dlog(`Queue: ${tracks.length} songs of ${track.name} (tapped)`);
+      done(tracks.length ? `Added ${tracks.length} ${tracks.length === 1 ? 'song' : 'songs'} from ${track.name}.` : `${track.name} has no songs that Iris can queue.`);
+    } catch (err) {
+      dlog(`Playlist for the queue failed: ${err.message}`, 'warn');
+      done(err.status === 404 ? `Spotify doesn\u2019t let Iris read the songs of ${track.name}. You can still play it.` : err.say || 'That didn\u2019t work. Try again.');
     }
   });
 

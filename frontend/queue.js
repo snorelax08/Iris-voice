@@ -5,6 +5,10 @@
  * first" and no "take this out". So a song goes to Spotify only when it is about to be needed: near
  * the end of the current song, or when someone skips. Until then it can be moved and removed here.
  *
+ * "After that" (the rest of the album or playlist) belongs to Spotify, which can't reorder it either.
+ * So when the user moves one of those songs, take() copies them all into this list, marked `after`.
+ * Spotify's own copy still waits behind them: past() says when to jump over it.
+ *
  * Pure logic, no SDK, DOM or network: spotify.js passes in what it needs, and the tests use fakes
  * (test/queue.test.js).
  *
@@ -12,6 +16,7 @@
  *     send(uri)  -> Promise<boolean>        put it in Spotify's own queue
  *     lined(uri) -> Promise<boolean | null> is it in Spotify's queue? null = can't tell
  *     changed()                             the list is different now
+ *     past(last)                            Spotify began to repeat the "After that" songs; `last` was the last one
  *   after(tracks, sentUri, nowUri) -> what follows the waiting songs, for the "Up next" list
  */
 (function (root, factory) {
@@ -25,21 +30,55 @@
   const RETRY_MS = 10000;
   const JUMP_MS = 5000;         // a position this much earlier: the song began again
 
-  function create({ send, lined, changed, now = () => Date.now() }) {
-    let items = [];     // [{ id, uri, name, artists, art, sent }]; only the first one can be sent
+  function create({ send, lined, changed, past = () => {}, now = () => Date.now() }) {
+    let items = [];     // [{ id, uri, name, artists, art, sent, after }]; those marked `after` come last; only the first one can be sent
     let seen = null;    // the newest { uri, asked, position, duration, playing }
+    let taken = null;   // { uris, last }: the "After that" songs that are in this list now, or were
     let nextId = 1;
     let sending = null;
     let failedAt = -Infinity;
 
     const sent = () => (items[0] && items[0].sent ? items[0] : null);
 
+    const locked = () => (sending || sent() ? 1 : 0);
+    const make = (track, after) => ({ id: nextId++, uri: track.uri, name: track.name, artists: track.artists || [], art: track.art || null, sent: false, after });
+
+    // `to` counts within the item's own part. Never before a song that Spotify already has: Spotify
+    // would play that one first anyway.
+    function place(item, to) {
+      const lock = locked();
+      if (lock && !item.after) items[0].after = false; // or an "after" song would stand before the queue
+      const mine = items.filter((x) => !x.after).length;
+      const i = item.after ? mine + Math.max(0, to) : Math.min(to, mine);
+      items.splice(Math.max(lock, Math.min(i, items.length)), 0, item);
+    }
+
     function add(track, first) {
-      const item = { id: nextId++, uri: track.uri, name: track.name, artists: track.artists || [], art: track.art || null, sent: false };
-      // Never before one that Spotify already has: Spotify would play that one first anyway.
-      items.splice(first ? (sending || sent() ? 1 : 0) : items.length, 0, item);
+      const item = make(track, false);
+      place(item, first ? 0 : items.length);
       changed();
       return item.id;
+    }
+
+    // A whole playlist, behind the songs that wait already.
+    function addAll(tracks) {
+      tracks.forEach((t) => place(make(t, false), items.length));
+      changed();
+    }
+
+    function take(tracks) {
+      if (taken || !tracks || !tracks.length) return;
+      taken = { uris: new Set(tracks.map((t) => t.uri)), last: tracks[tracks.length - 1] };
+      items.push(...tracks.map((t) => make(t, true)));
+    }
+
+    // Something else plays now, so what came after the old song is no longer wanted. The queue stays.
+    function release() {
+      if (!taken && !items.some((x) => x.after)) return;
+      taken = null;
+      items = items.filter((x, i) => !x.after || (i === 0 && locked()));
+      items.forEach((x) => { x.after = false; });
+      changed();
     }
 
     // -> false when it is gone from the list, or already with Spotify, which can't give it back
@@ -51,13 +90,13 @@
       return true;
     }
 
-    // Puts a song at another place (0 = first). Never before one that Spotify has.
-    function move(id, to) {
+    // Puts a song at another place (0 = first), or in the other part. -> false when it can't
+    function move(id, to, after) {
       const i = items.findIndex((x) => x.id === id);
-      const locked = sending || sent() ? 1 : 0;
-      if (i < locked) return false;
+      if (i < locked()) return false;
       const [item] = items.splice(i, 1);
-      items.splice(Math.max(locked, Math.min(to, items.length)), 0, item);
+      if (after !== undefined) item.after = !!after;
+      place(item, to);
       changed();
       return true;
     }
@@ -95,8 +134,21 @@
       seen = song;
       const item = sent();
       const began = !was || was.uri !== song.uri || song.position + JUMP_MS < was.position;
+      const is = (x) => song.uri === x.uri || song.asked === x.uri;
+      const ownTurn = item && began && is(item);
+      const early = began && !ownTurn ? items.findIndex((x, i) => x.after && is(x) && i >= locked()) : -1;
+      if (early >= 0) { // Spotify's own copy came first, as after a missed hand-over
+        items.splice(early, 1);
+        changed();
+      } else if (began && !ownTurn && taken && !items.some((x) => x.after) && [...taken.uris].some((uri) => is({ uri }))
+        // The same song again: only when it had ended, and not when the user started it over.
+        && (!was || was.uri !== song.uri || was.position > was.duration - JUMP_MS)) {
+        const { last } = taken;
+        taken = null;
+        past(last);
+      }
       if (item && began) {
-        if (song.uri === item.uri || song.asked === item.uri) {
+        if (ownTurn) {
           items.shift();
           changed();
         } else if ((await lined(item.uri)) === false && items[0] === item) {
@@ -108,10 +160,14 @@
       tick(hidden);
     }
 
-    return { add, remove, move, handOver, progress, onSong, items: () => items.map((x) => ({ ...x })), size: () => items.length, sent };
+    // The song to jump behind when the user skips after the last "After that" song.
+    const tail = () => (taken && !items.length ? taken.last : null);
+    const isTaken = (uri) => !!taken && taken.uris.has(uri);
+
+    return { add, addAll, remove, move, take, release, tail, isTaken, handOver, progress, onSong, items: () => items.map((x) => ({ ...x })), size: () => items.length, sent };
   }
 
-  const AFTER_MAX = 10;
+  const AFTER_MAX = 20; // Spotify tells no more
   // Spotify's list repeats itself for a short album, and starts with the song Iris handed over.
   function after(tracks, sentUri, nowUri) {
     const out = [];
