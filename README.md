@@ -8,6 +8,10 @@
 
 Say "Iris, play Believer" or "Iris, gaana roko", and your browser does the rest.
 
+**[▶ Live demo](https://iris-voice-4oww.onrender.com)**
+
+<sub>Anyone can open the page, but only the owner and up to five people added in the Spotify Dashboard can sign in and play music. That is Spotify's limit. Everyone else can watch the ad below or <a href="#set-it-up">set up their own Iris</a>.</sub>
+
 **[What it does](#what-iris-does)** · **[Set it up](#set-it-up)** · **[Make it speak your language](#make-iris-speak-your-language)** · **[How it works](#how-it-works)** · **[Limits](#honest-limits)**
 
 ![Iris playing Kesariya: a large eye in the colours of the album cover, with the song name beside it](docs/images/iris-playing.jpg)
