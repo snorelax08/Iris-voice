@@ -96,7 +96,7 @@ module.exports = async function scenarios(browser, h) {
       check(await waitFor(async () => (await page.$$('#choices .choice')).length === 3), `${T}: three choice cards`);
       await sleep(300);
       await shot(page, `${T}-choose`);
-      await page.click('#choices .choice:nth-child(2)');
+      await page.click('#choices [data-index="1"]');
       check(await waitFor(async () => /Kelly Clarkson/.test(await text(page, '#nowPlaying'))), `${T}: tapping card 2 plays option two`);
     }
 

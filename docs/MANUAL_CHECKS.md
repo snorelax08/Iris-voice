@@ -258,3 +258,7 @@ Needs Spotify Premium. Play a song first, with more songs after it (an album or 
 | 5 | Queue a song and let the current one end by itself. | The queued song follows. Debug info shows "Queued on Spotify" about 20 seconds before the end. |
 | 6 | The same with the tab in the background, or the phone locked. | The queued song follows. |
 | 7 | "Iris, Kesariya queue mein daal do", "Iris, iske baad Believer bajao". | Both are in the list. |
+| 8 | Say "Iris, queue Phir Le Aya Dil", then "Iris, queue Kabira next". | Both are queued and the music goes on, also when the debug info shows "kyon". |
+| 9 | Say "Iris, play Kyun Main Jaagoon". | It plays: a real "Kyun" title is not queued. |
+| 10 | In "Up next", search for a song and tap its plus. Drag songs up and down, on the laptop and on a phone. | The list keeps the new order, and the songs play in it. |
+| 11 | Queue three songs, play the first with "next", then play a song that isn't in the queue. | After that song the queue goes on with the second one, not with the song's album. |

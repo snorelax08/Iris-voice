@@ -34,7 +34,11 @@ for (const [said, queue, query] of [
   ['add kesariya tu d kyu', 'add', 'kesariya'],
   ['kesariya kyu men dal do', 'add', 'kesariya'],
   ['isake bad kesariya bajao', 'next', 'kesariya'],
-  ['add kesariya to cue', 'add', 'kesariya']
+  ['add kesariya to cue', 'add', 'kesariya'],
+  // real voice, 2026-12-27: "queue" in front of the song
+  ['kyon kabir enakauntar next', 'next', 'kabir enakauntar'],
+  ['ke kabir next', 'next', 'kabir'],
+  ['kyo kabira next', 'next', 'kabira']
 ]) {
   const i = extractIntent(said);
   check(i.type === 'play_song' && i.queue === queue && i.query === query, `"${said}" -> ${i.queue} "${i.query}"`);
@@ -44,7 +48,7 @@ for (const [said, type, query] of [
   ['shuffle the queue', 'shuffle_on'], ['repeat this queue', 'repeat_context'],
   ['play Thank U, Next', 'play_song', 'thank u next'], ["play Who's Next", 'play_song', 'whos next'],
   ['play Dancing Queen', 'play_song', 'dancing queen'], ['play Cue the Rain', 'play_song', 'cue the rain'],
-  ['kyu ho gaya', 'play_song', 'kyu ho gaya'], ['play Heart to Heart', 'play_song', 'heart to heart']
+  ['kyu ho gaya', 'play_song', 'kyu ho gaya'], ['kyon next', 'play_song'], ['ki gaana next', 'play_song'], ['play Heart to Heart', 'play_song', 'heart to heart']
 ]) {
   const i = extractIntent(said);
   check(i.type === type && !i.queue && (!query || i.query === query), `"${said}" stays ${i.type} ${i.query || ''}`);
@@ -68,6 +72,20 @@ check(hear('add kesariya to the few', 'add kesariya to the queue').queue === 'ad
 check(hear('next', 'play kesariya next').queue === 'next', '"next" loses to "play kesariya next"');
 check(hear('pause', 'queue pause').type === 'pause', 'another command stays');
 check(!hear('play kesariya', 'play kesari').queue, 'a play stays a play');
+
+// "queue X" heard as "kyon X" (real log, 2026-12-27): the song that was found decides.
+const meant = (said, name, ...artists) => C.meantQueue(extractIntent(said).maybeQueue, { name, artists });
+for (const [said, name, artist] of [
+  ['kyon phir le aya dil', 'Phir Le Aya Dil', 'Pritam'],
+  ['ke phir le aaya dil', 'Phir Le Aya Dil (From "Barfi!") - Reprise', 'Pritam'],
+  ['q believer by imagine dragons', 'Believer', 'Imagine Dragons'],
+  ['kyu kesariya', 'Kesariya (From "Brahmastra")', 'Pritam'],
+  ['q fairly', 'Mr. Fairley', 'X']
+]) check(meant(said, name, artist), `"${said}" found ${name} -> queue`);
+for (const [said, name, artist] of [
+  ['kyon', 'Kyon', 'Pritam'], ['kyun main jaagoon', 'Kyun Main Jaagoon', 'Shafqat Amanat Ali'], ['ki kariye', 'Ki Kariye', 'X'],
+  ['kyon na bolo mose mohan', 'Aaj Mausam Bada', 'X'], ['phir le aya dil', 'Phir Le Aya Dil', 'Pritam']
+]) check(!meant(said, name, artist), `"${said}" found ${name} -> play`);
 
 // ---- when a song goes to Spotify
 const song = (id) => ({ uri: `spotify:track:${id}`, name: id, artists: ['X'] });
@@ -99,6 +117,17 @@ function make(o = {}) {
   check(s.q.remove(a.id) && names(s.q) === 'c* d b', 'a waiting song can be removed');
   await s.q.onSong(at('c', 0));
   check(names(s.q) === 'd b', 'a song leaves the list when it starts');
+
+  s = make();
+  ['a', 'b', 'c', 'd'].forEach((n) => s.q.add(song(n)));
+  const id = (n) => s.q.items().find((i) => i.name === n).id;
+  s.q.move(id('d'), 0); s.q.move(id('a'), 9);
+  check(names(s.q) === 'd b c a', 'songs can be moved');
+  await s.q.handOver();
+  check(s.q.move(id('d'), 2) === false && s.q.move(id('a'), 0) && names(s.q) === 'd* a b c', '... but not a song Spotify has, nor before it');
+  await s.q.onSong(at('d', 0));
+  await s.q.onSong(at('other', 0));
+  check(names(s.q) === 'a b c', 'another play in between keeps the rest');
 
   s = make();
   s.q.add(song('a')); s.q.add(song('b'));

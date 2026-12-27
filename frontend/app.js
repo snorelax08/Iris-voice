@@ -489,7 +489,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return Object.assign(new Error(`${name} returned ${res.status}`), { say });
   }
 
-  async function resolveAndPlay(query, alternatives, implicit, seq, commandId, fromLlm, queue = null) {
+  async function resolveAndPlay(query, alternatives, implicit, seq, commandId, fromLlm, queue = null, maybeQueue = null) {
     nowPlayingEl.textContent = `Searching: ${query}...`;
 
     const searchStartedAt = Date.now();
@@ -537,6 +537,12 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       return;
+    }
+
+    const found = result.track || (result.options || [])[0];
+    if (!queue && IrisContext.meantQueue(maybeQueue, found)) {
+      queue = 'add';
+      dlog(`Took "${query}" as "queue ${maybeQueue}"`);
     }
 
     const candidateCount = result.action === "play"
@@ -611,7 +617,8 @@ document.addEventListener('DOMContentLoaded', () => {
         action: 'choose',
         message: result.message,
         options: result.options || [],
-        alternatives: []
+        alternatives: [],
+        queue
       });
 
       return;
@@ -795,11 +802,42 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (!OPTION_WORDS[index]) return;
 
-      const cmd = `option ${OPTION_WORDS[index]}`;
+      const option = `option ${OPTION_WORDS[index]}`;
+      const cmd = e.detail.queue ? `add ${option} to the queue` : option;
 
       handleCommand(cmd, `${cmd} (tapped)`, []);
     } catch (err) {
       dlog(`Option tap failed: ${err.message}`, 'warn');
+    }
+  });
+
+  // The search field in "Up next": a way into the queue without the voice.
+  window.addEventListener('iris:find', async (e) => {
+    const { text, done } = e.detail;
+    try {
+      const res = await fetch('/api/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: text, alternatives: [], implicit: false, noReinterpret: true })
+      });
+      if (!res.ok) throw httpError('resolve', res);
+      const r = await res.json();
+      const songs = (r.track ? [r.track, ...(r.alternatives || [])] : r.options || []).filter((t) => t && !t.kind);
+      done(songs, songs.length ? '' : `Nothing found for \u201c${text}\u201d.`);
+    } catch (err) {
+      dlog(`Queue search failed: ${err.message}`, 'error');
+      done([], err.say || 'Search failed. Try again.');
+    }
+  });
+
+  window.addEventListener('iris:enqueue', async (e) => {
+    const track = e.detail.track;
+    // With nothing playing it would wait for ever, so it plays, as it does by voice.
+    if (await SpotifyController.currentState().catch(() => null)) {
+      SpotifyController.queueAdd(track, false);
+      dlog(`Queue: ${who(track)} (tapped)`);
+    } else {
+      playResolved(track, ++commandSeq, createCommandId());
     }
   });
 
@@ -883,6 +921,11 @@ document.addEventListener('DOMContentLoaded', () => {
             .map((i) => i.query);
           // The queue request came from another hearing: this one may have the better spelling.
           if (intent.queue && !heard.queue && heard.type === 'play_song') alts.push(heard.query);
+          // "encore next" beside "queue Kabira Encore next": "next" is no part of the title there.
+          if (intent.queue === 'next') alts.forEach((a, i) => { alts[i] = a.replace(/(.) next$/, '$1'); });
+          // First, because the server takes only four.
+          const maybeQueue = intent.queue || intent.answered ? null : [intent, ...others].map((i) => i.maybeQueue).find(Boolean);
+          if (maybeQueue) alts.unshift(maybeQueue);
 
           await resolveAndPlay(
             intent.query,
@@ -891,7 +934,8 @@ document.addEventListener('DOMContentLoaded', () => {
             seq,
             commandId,
             fromLlm,
-            intent.queue
+            intent.queue,
+            maybeQueue
           );
 
           break;

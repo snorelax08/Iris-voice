@@ -51,6 +51,17 @@
       return true;
     }
 
+    // Puts a song at another place (0 = first). Never before one that Spotify has.
+    function move(id, to) {
+      const i = items.findIndex((x) => x.id === id);
+      const locked = sending || sent() ? 1 : 0;
+      if (i < locked) return false;
+      const [item] = items.splice(i, 1);
+      items.splice(Math.max(locked, Math.min(to, items.length)), 0, item);
+      changed();
+      return true;
+    }
+
     // Gives the first song to Spotify. -> true when Spotify has it
     function handOver() {
       if (sending) return sending;
@@ -97,7 +108,7 @@
       tick(hidden);
     }
 
-    return { add, remove, handOver, progress, onSong, items: () => items.map((x) => ({ ...x })), size: () => items.length, sent };
+    return { add, remove, move, handOver, progress, onSong, items: () => items.map((x) => ({ ...x })), size: () => items.length, sent };
   }
 
   const AFTER_MAX = 10;

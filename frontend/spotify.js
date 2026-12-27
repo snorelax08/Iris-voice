@@ -972,6 +972,7 @@ const SpotifyController = (() => {
     isStranded: () => stranded,
     queueAdd: waiting.add,
     queueRemove: waiting.remove,
+    queueMove: waiting.move,
     queueItems: waiting.items,
     comingUp,
     setShuffle,

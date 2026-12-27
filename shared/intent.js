@@ -29,6 +29,7 @@
  * QUEUE: a song request that must not start now ("add Kesariya to the queue", "play this
  * next") is the same `play_song` intent with `queue: 'add' | 'next'` on it. `query` is only
  * the song. "Add option two to the queue" is a `select_option` with `queue`.
+ * `maybeQueue` is the song when the first word may be a misheard "queue".
  *
  * DESIGN RULES
  *  - Never turn a structured command into a song search by accident ("volume max").
@@ -258,12 +259,18 @@
     /^(.+?)(?: ko)? queue (?:karo|kar do|kardo|kar dena)$/,
     /^queue (.+)$/
   ];
+  // What the recognizers wrote for "queue" at the start of a request (real voice, 2026-12-27:
+  // "queue Kabira Encore next" -> "kyon kabir enakauntar next"). "Kyon" also begins real titles.
+  const Q_SOUND = '(?:q|cue|que|kew|kyu|kyoo|kyo|kyon|kyun|kyoon|kyunki|k|ke|ki)';
+  const Q_START = new RegExp('^' + Q_SOUND + ' (.+)$');
   const QUEUE_FRONT = new RegExp('^(?:' + ADD + ' )?(.+?) (?:to|at|on|in) (?:the )?(?:front|top|start|beginning) of ' + THE + Q + '$');
   // These have no "queue" in them, so a title must not fit: "Thank U, Next", "Who's Next".
   const PLAY_NEXT = [
     /^(?:play|put|add) (?!(?:up|the|thank (?:u|you)|whats|what is|whos|who is|youre|you are|my|one|song|songs|track|gaana|me|some|(?:something|anything|another)(?: else| one| song)?|and|go|skip) next$)(.+?) (?:up )?next$/,
     /^(?:play|put|add) (.+?) (?:right )?after (?:this|this one|this song|the current song)$/,
     /^next (?:play|bajao|chalao|lagao) (.+)$/,
+    // A title that starts with "kyon" and ends with "next" is not to be expected.
+    new RegExp('^' + Q_SOUND + ' (?!(?:up|the|whats|its|is|hai|one|songs?|track|gaana|gana|go|skip|and|aur|play) next$)(.+?) next$'),
     new RegExp('^(?:is|iss|isi|ise|iske|isake|is gaane ke|iss gaane ke|is gane ke|is song ke) (?:baad|bad|badh)(?: (?:me|mein|men))? (.+?) ' + HI_PLAY + '$'),
     new RegExp('^(.+?) (?:is|iss|iske|isake|is gaane ke|is song ke) (?:baad|bad)(?: (?:me|mein|men))? ' + HI_PLAY + '$'),
     new RegExp('^(?:agla|agle|next) (?:gaana|gana|song|track) (.+?) ' + HI_PLAY + '$')
@@ -916,7 +923,9 @@
       });
     }
 
-    return trackResult(t, true);
+    // "kyon phir le aya dil": "queue Phir Le Aya Dil", or a title with "Kyon"? The search tells (context.js).
+    const q = t.match(Q_START);
+    return q ? Object.assign(trackResult(t, true), { maybeQueue: cleanPhrase(q[1]) }) : trackResult(t, true);
   }
 
   // What to queue is read the same way as what to play.

@@ -8,6 +8,7 @@
  *   plan(intent, snap)              -> what to do for a reference / clarify intent
  *   answer(intent, awaiting, nowMs) -> rewrite the reply to Iris's last question
  *   queueHearings(intent, others)   -> a queue request that only one hearing got right
+ *   meantQueue(song, track)         -> was "kyon <song>" a misheard "queue <song>"?
  *
  * snap = { now: trackFromState(...) | null, options: [...shown options], current: index,
  *          discovery: the last discover request | null }
@@ -254,6 +255,21 @@
     return q && !intent.queue && loose ? q : intent;
   }
 
+  // "queue Phir Le Aya Dil" was heard as "kyon phir le aya dil" and replaced the song (real log,
+  // 2026-12-27). The song that the search found tells: "Kyon" is in its title, or the rest of the
+  // words are the title and "kyon" was "queue". A lyric line that is no title stays a play.
+  const words = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['\u2019]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  // Hindi in Latin letters has many spellings ("aaya", "aya"), so only the consonants count.
+  const bones = (w) => w.replace(/ph/g, 'f').replace(/[cq]/g, 'k').replace(/z/g, 'j').replace(/w/g, 'v').replace(/(?!^)[aeiouyh]/g, '').replace(/(.)\1+/g, '$1');
+  function meantQueue(song, track) {
+    if (!song || !track || track.kind) return false;
+    const title = words(track.name);
+    if (title.some((w) => /^(?:q|cue|que|queue|ky(?:u|oo|o)n?|kyunki|k|ke|ki)$/.test(w))) return false;
+    const found = new Set(title.concat(words((track.artists || []).join(' '))).map(bones));
+    const said = words(song).filter((w) => !['by', 'the', 'song', 'from'].includes(w)).map(bones);
+    return said.length > 0 && said.filter((w) => found.has(w)).length * 2 >= said.length;
+  }
+
   // ---- Going back across Iris's own plays ----
   // Each Iris play starts a NEW Spotify context (the song's album, an artist, a
   // playlist), and Spotify's "previous" only moves inside the current context. So after
@@ -282,5 +298,5 @@
     return cur.uri === nowUri ? history[history.length - 2] : null;
   }
 
-  return { trackFromState, plan, answer, misheard, playlistHearings, queueHearings, AWAIT_MS, remember, backTarget, HISTORY_MAX };
+  return { trackFromState, plan, answer, misheard, playlistHearings, queueHearings, meantQueue, AWAIT_MS, remember, backTarget, HISTORY_MAX };
 });

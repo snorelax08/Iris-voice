@@ -5,7 +5,11 @@
 Tested with a stand-in Spotify only; the real one is in `docs/MANUAL_CHECKS.md` "Queue".
 
 - "Add Kesariya to the queue", "queue Kesariya", "play Kesariya next" and "add this to the queue" no longer stop the music. In Hinglish: "Kesariya queue mein daal do", "iske baad Kesariya bajao". Before, "queue Kesariya" played it at once.
-- "Up next" shows the queue and what follows it, and a cross takes a song out. It is a button beside the player, and on phones an entry in the menu.
+- "Up next" is a button beside the artist on the main screen. It shows the queue and what follows it. A cross takes a song out; drag a song, or use the arrow keys on its handle, to move it.
+- Without the voice: "Up next" has a search field, and each "Did you mean" option has a plus that queues it.
+- From the first real voice test: "queue Phir Le Aya Dil" was heard as "kyon phir le aya dil", "q ..." or "ke ...", and replaced the song. "kyon X next" now queues X. For "kyon X" the search decides: if the song found has no "Kyon" in its title and X is its title, it is queued. "Kyun Main Jaagoon" still plays.
+- In the same log the on-device "q fairle" ran instead of the online "kyon phir le aya dil", because "ph" and "f" did not count as one sound. They do now.
+- Playing a song that is not in the queue keeps the queue, which goes on after that song.
 - Iris keeps the order itself (`frontend/queue.js`), because Spotify's queue has no "put this first" and no "remove". A song goes to Spotify 20 seconds before the current one ends, or on "next". From then on it can't be removed.
 - "No, not that one" after queueing takes the song out or tries the next match. The song playing stays.
 - Limits: single songs only, no artists or playlists. Reloading the page empties the list.

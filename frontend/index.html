@@ -35,10 +35,9 @@
       <button id="ambientBtn" class="icon-btn" type="button">Fill the screen with the eye</button>
       <button id="diagBtn" class="icon-btn" type="button" aria-expanded="false" aria-controls="diag">Help and diagnostics</button>
       <div class="menu-wrap">
-        <button id="menuBtn" class="icon-btn" type="button" aria-expanded="false" aria-controls="menu">Up next, share or log out</button>
+        <button id="menuBtn" class="icon-btn" type="button" aria-expanded="false" aria-controls="menu">Share or log out</button>
         <div id="menuShade" class="menu-shade"></div>
         <div id="menu" class="menu" hidden>
-          <button id="queueBtn" type="button">Up next</button>
           <button id="shareBtn" type="button">Share this screen</button>
           <button id="logoutBtn" type="button">Log out of Spotify</button>
         </div>
@@ -88,6 +87,7 @@
             <p id="dockArtist" class="dock-artist"></p>
             <p id="dockAlbum" class="dock-album"></p>
           </div>
+          <button id="dockQueue" class="up-next-btn" type="button" aria-expanded="false" aria-controls="upNext">Up next</button>
         </div>
         <div class="seek-row">
           <span id="dockElapsed" class="t-time">0:00</span>
@@ -100,8 +100,6 @@
           <button id="dockPrev" class="t-btn t-prev" type="button" aria-label="Previous track"></button>
           <button id="dockPlay" class="t-btn t-play" type="button" aria-label="Play"></button>
           <button id="dockNext" class="t-btn t-next" type="button" aria-label="Next track"></button>
-          <button id="dockQueue" class="t-btn t-queue" type="button" aria-label="Up next" title="Up next" aria-expanded="false"
-            aria-controls="upNext"></button>
           <button id="dockVolBtn" class="t-btn t-vol" type="button" aria-label="Volume" aria-expanded="false"
             aria-controls="dockVol"></button>
           <label class="vol">
@@ -127,6 +125,13 @@
       <h2 id="upNextTitle">Up next</h2>
       <button id="upNextClose" class="icon-btn" type="button">Close</button>
     </div>
+    <form id="queueFind" class="q-find" role="search">
+      <input id="queueText" type="search" maxlength="150" autocomplete="off" enterkeyhint="search" placeholder="Add a song"
+        aria-label="Song to add to the queue" />
+      <button class="btn secondary" type="submit">Search</button>
+    </form>
+    <p id="findNote" class="drawer-note" role="status"></p>
+    <ol id="findList" class="q-list"></ol>
     <h3>Your queue</h3>
     <ol id="queueList" class="q-list"></ol>
     <p id="queueNote" class="drawer-note" aria-live="polite"></p>

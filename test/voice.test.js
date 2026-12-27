@@ -756,7 +756,13 @@ const tick = () => new Promise((r) => setImmediate(r));
       eq(e.commands, [good], 'commands');
     });
   }
-  await test('"pause pause" -> pause, "next next" -> next once, "play bye bye bye" is a song', async () => {
+  await test('"kyon phir le aya dil" online, "q fairle" on-device -> the online words (real log, 2026-12-27)', async () => {
+    const e = await both();
+    e.hear(e.main(), 'iris'); e.advance(2500);
+    e.hear(e.main(), 'q fairle'); e.hear(e.ear(), 'kyon phir le aya dil'); await tick(); e.advance(3000); await tick();
+    eq(e.commands, ['kyon phir le aya dil'], 'commands');
+  });
+  await test('"pause pause" -> pause, "next next -> next once, "play bye bye bye" is a song', async () => {
     const e = await both();
     e.hear(e.main(), 'iris pause pause'); await tick(); e.advance(4000);
     e.hear(e.main(), 'iris next next'); await tick(); e.advance(4000);
