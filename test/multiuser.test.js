@@ -51,6 +51,7 @@ axios.post = async (url, body) => {
   refreshOf[who] = `${who}.refresh${count}`;
   return { data: { access_token: `${who}.access${count}`, refresh_token: refreshOf[who], expires_in: expiresIn } };
 };
+const song = { type: 'track', id: 'work', uri: 'spotify:track:work', name: 'Work', artists: [{ name: 'Rihanna' }], album: { name: 'Anti', images: [] } };
 axios.get = async (url, opts) => {
   const who = opts.headers.Authorization.replace('Bearer ', '').split('.')[0];
   if (url.endsWith('/v1/me')) {
@@ -58,13 +59,20 @@ axios.get = async (url, opts) => {
     return { data: { id: `spotify-${who}`, display_name: who } };
   }
   if (url.endsWith('/me/playlists')) {
-    return { data: { items: [{ id: who, uri: `spotify:playlist:${who}`, name: 'Workout', owner: { id: `spotify-${who}`, display_name: who }, images: [] }] } };
+    // "Decd" is on the second page, as an older playlist is on a real account.
+    const second = opts.params.offset === 50;
+    const id = second ? `${who}-decd` : who;
+    return { data: { next: second ? null : 'more', items: [{ id, uri: `spotify:playlist:${id}`, name: second ? 'Decd' : 'Workout', owner: { id: `spotify-${who}`, display_name: who }, images: [] }] } };
   }
   if (url.endsWith('/v1/search')) {
     searches.push(who);
     if (searchFailure) throw searchFailure;
+    // The search field of "Up next": two kinds in one request
+    if (opts.params.type === 'track,playlist') return { data: { tracks: { items: [song] }, playlists: { items: [null, { type: 'playlist', id: 'mix', uri: 'spotify:playlist:mix', name: 'Work Mix', owner: { display_name: 'X' }, images: [] }] } } };
     return { data: { tracks: { items: [] }, artists: { items: [] }, albums: { items: [] }, playlists: { items: [] } } };
   }
+  if (url.endsWith('/playlists/mix/items')) return { data: { items: [{ item: song }] } };
+  if (url.endsWith('/playlists/closed/items')) throw httpError(403, {});
   throw new Error(`unexpected GET ${url}`);
 };
 
@@ -114,7 +122,18 @@ const check = (ok, label) => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'F
   check(tokens.every((t, i) => t.json.access_token.startsWith(`${names[i]}.`)), 'each gets their own Spotify token');
   const lists = await Promise.all(people.map((b) => b.go('/api/collection', { kind: 'playlist', query: 'workout', title: 'workout', owner: 'me' })));
   check(lists.every((l, i) => l.json.context && l.json.context.uri === `spotify:playlist:${names[i]}`), '"my workout playlist" is each person\'s own');
+  // The names as both recognizers wrote them (real log, 2026-12-27), through the real route.
+  const older = await people[0].go('/api/collection', { kind: 'playlist', title: 'di e si di', titles: ['decd'], owner: 'me' });
+  check(older.json.context && older.json.context.uri === `spotify:playlist:${names[0]}-decd`, 'a playlist past the first 50, by another hearing\'s name');
   await Promise.all(people.map((b, i) => b.go('/auth/device', { device_id: `device-${names[i]}` })));
+  // "Up next", through the real routes
+  searches.length = 0;
+  const found = await people[0].go('/api/search', { text: 'wor' });
+  check(found.status === 200 && found.json.results.map((r) => r.uri).join() === `spotify:playlist:${names[0]},spotify:track:work,spotify:playlist:mix` && searches.length === 1, `typing finds own playlists, songs and playlists, with one request (${JSON.stringify(found.json.results && found.json.results.map((r) => r.uri))})`);
+  const inside = await people[0].go('/api/playlist-songs', { id: 'mix' });
+  check(inside.status === 200 && inside.json.tracks[0].uri === 'spotify:track:work' && inside.json.tracks[0].artists[0] === 'Rihanna', `a playlist's songs for the queue (${inside.status})`);
+  check((await people[0].go('/api/playlist-songs', { id: 'closed' })).status === 404, 'a playlist that Spotify keeps closed');
+  check((await browser().go('/api/search', { text: 'wor' })).status === 401, 'no search without a sign-in');
   const debug = await Promise.all(people.map((b) => b.go('/auth/debug')));
   check(debug.every((d, i) => d.json.last_known_device_id === `device-${names[i]}`), 'each keeps their own player');
   check(signedIn[0].authorize.searchParams.get('show_dialog') === 'true', 'Spotify shows whose account it is, so a shared computer can switch');

@@ -2,7 +2,7 @@
 // Proves the artist / album / playlist confidence gate offline; it does not prove what
 // real Spotify search returns (see docs/MANUAL_CHECKS.md and the local check script).
 'use strict';
-const { resolveCollection } = require('../backend/music/collections');
+const { resolveCollection, typed } = require('../backend/music/collections');
 
 const artist = (id, name) => ({ id, uri: `spotify:artist:${id}`, name, images: [] });
 const album = (id, name, artists, release_date, album_type = 'album') => ({
@@ -42,12 +42,13 @@ const CATALOG = {
     ]
   },
   playlist: {
+    decade: [playlist('pubdecade', 'Decade', 'someone')],
     workout: [playlist('pubworkout', 'Workout Beats', 'Spotify user')],
     'punjabi 101': [playlist('p101', 'PUNJABI 101', 'someone'), playlist('p101b', 'Punjabi 101', 'another'), playlist('p101c', 'Punjabi 101', 'third')]
   }
 };
 
-const mine = [playlist('myworkout', 'Workout', 'me'), playlist('mychill', 'Chill evenings', 'me')];
+const mine = [playlist('myworkout', 'Workout', 'me'), playlist('mychill', 'Chill evenings', 'me'), playlist('decd', 'DECD', 'me')];
 const deps = {
   search: async (q, type) => (CATALOG[type][q.toLowerCase()] || []),
   myPlaylists: async () => mine
@@ -73,18 +74,40 @@ const cases = [
     [album('aashiqui2', 'Aashiqui 2', ['Mithoon'], '2013-03-20'), album('aashiqui2b', 'Aashiqui 2', ['Mithoon'], '2013-03-20'), album('mashup', 'Aashiqui 2 Mashup', ['DJ Someone'], '2014-01-01')]],
   [{ kind: 'album', title: 'aashiqui 2 mashup' }, { action: 'play', uri: 'spotify:album:mashup' }], // asked for the mashup: not demoted
   [{ kind: 'playlist', title: 'workout', owner: 'me' }, { action: 'play', uri: 'spotify:playlist:myworkout' }],
-  [{ kind: 'playlist', title: 'punjabi 101' }, { action: 'play', uri: 'spotify:playlist:p101' }]
+  [{ kind: 'playlist', title: 'punjabi 101' }, { action: 'play', uri: 'spotify:playlist:p101' }],
+  // Real log 2026-12-27: the user's playlist "decd", with the titles both hearings wrote.
+  [{ kind: 'playlist', title: 'di e si di', titles: ['decd'], owner: 'me' }, { action: 'play', uri: 'spotify:playlist:decd' }],
+  [{ kind: 'playlist', title: 'diked', titles: ['decade', 'dekar'], owner: 'me' }, { action: 'play', uri: 'spotify:playlist:decd' }],
+  [{ kind: 'playlist', title: 'decade' }, { action: 'play', uri: 'spotify:playlist:pubdecade' }], // no "my": a public one
+  [{ kind: 'playlist', title: 'van o van', titles: ['punjabi 101'] }, { action: 'play', uri: 'spotify:playlist:p101' }],
+  [{ kind: 'playlist', title: 'gym', owner: 'me' }, { action: 'not_found' }],
+  // Two of the user's own fit: ask, don't say "not found" or play a stranger's "Decade".
+  [{ kind: 'playlist', title: 'decade', titles: ['decd'], owner: 'me' }, { action: 'choose' }, null,
+    [playlist('mydecade', 'Decade', 'me'), playlist('decd', 'DECD', 'me')]]
 ];
 
 (async () => {
   let fails = 0;
-  for (const [req, want, items] of cases) {
+  for (const [req, want, items, own] of cases) {
     // An optional third element replaces the search results for that one case.
-    const r = await resolveCollection(req, items ? { ...deps, search: async () => items } : deps);
+    const r = await resolveCollection(req, { ...deps, ...(items && { search: async () => items }), ...(own && { myPlaylists: async () => own }) });
     const uri = r.context && r.context.uri;
     const pass = r.action === want.action && (!want.uri || uri === want.uri);
     if (!pass) fails++;
     console.log(`${pass ? 'PASS' : 'FAIL'}  ${req.kind} ${JSON.stringify(req)} -> ${r.action} ${uri || (r.options || []).map((o) => o.name).join(' | ')}`);
+  }
+  // The search field of "Up next".
+  const T = (id, more) => ({ type: 'track', id, uri: `spotify:track:${id}`, name: id, artists: [{ name: 'X' }], album: { name: 'Y', images: [] }, ...more });
+  const P = (id, name) => ({ type: 'playlist', ...playlist(id, name, 'Someone') });
+  const items = [T('a'), T('gone', { is_playable: false }), ...'bcdef'.split('').map((n) => T(n)), P('mine', 'My decd'), P('p1', 'Decd hits'), P('p2', 'x'), P('p3', 'y'), P('p4', 'z')];
+  const mine = [playlist('mine', 'My decd', 'me'), playlist('other', 'Gym', 'me'), playlist('sub', 'Undecd', 'me')];
+  for (const [said, want] of [
+    ['dec', 'playlist mine, track a, track b, track c, track d, track e, playlist p1, playlist p2, playlist p3'],
+    ['zz', 'track a, track b, track c, track d, track e, playlist mine, playlist p1, playlist p2']
+  ]) {
+    const got = typed(said, items, mine).map((o) => `${o.kind || 'track'} ${o.id}`).join(', ');
+    if (got !== want) fails++;
+    console.log(`${got === want ? 'PASS' : 'FAIL'}  typed "${said}" -> ${got}`);
   }
   console.log(fails ? `\n${fails} COLLECTION TEST(S) FAILED` : '\nALL COLLECTION TESTS PASSED');
   process.exit(fails ? 1 : 0);

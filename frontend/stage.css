@@ -113,8 +113,8 @@ body:not(.signed-in) .top-actions { visibility: hidden; }
 #micBtn[aria-pressed="true"] { --ico: var(--ico-mic-off); }
 #ambientBtn { --ico: var(--ico-fill); }
 #diagBtn { --ico: var(--ico-help); }
-#diagClose, #shareClose { --ico: var(--ico-close); }
-body:not(.ambient-on) #ambientBtn, body.no-drawer #diagBtn, body.no-drawer .drawer { display: none; }
+#diagClose, #shareClose, #upNextClose, .q-remove { --ico: var(--ico-close); }
+body:not(.ambient-on) #ambientBtn, body.no-drawer #diagBtn, body.no-drawer #diag { display: none; }
 
 /* ------------------------------------------------------------------ menu: share, log out
    The button is a small iris in the song's colours; the pupil widens while the menu is open. */
@@ -269,6 +269,11 @@ input::-moz-range-thumb { width: 17px; height: 17px; border: 0; border-radius: 5
 .spotify { margin-left: auto; padding: 10px 0 10px 12px; }
 .spotify img { display: block; width: 86px; height: auto; }
 
+/* The way to the queue. In the song's row, because the row of player buttons is full on a phone. */
+.up-next-btn { display: flex; align-items: center; gap: 8px; flex: none; height: 44px; margin-left: auto; padding: 0 16px 0 12px; border-radius: 22px; background: color-mix(in srgb, var(--ink) 14%, transparent); font-size: 17px; white-space: nowrap; }
+.up-next-btn:hover { background: color-mix(in srgb, var(--ink) 24%, transparent); }
+.up-next-btn::before { content: ""; width: 22px; height: 22px; background: currentColor; -webkit-mask: var(--ico-queue) center / contain no-repeat; mask: var(--ico-queue) center / contain no-repeat; }
+
 /* ------------------------------------------------------------------ did you mean */
 .choices { margin-top: 18px; }
 .choice { display: grid; grid-template-columns: 32px 56px 1fr; column-gap: 16px; align-items: center; width: 100%; padding: 9px 14px 9px 0; border-top: 1px solid var(--line); text-align: left; transition: padding 0.2s var(--ease), background-color 0.2s; }
@@ -278,6 +283,9 @@ input::-moz-range-thumb { width: 17px; height: 17px; border: 0; border-radius: 5
 .choice-title, .choice-artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; }
 .choice-title { align-self: end; font-size: 20px; }
 .choice-artist { align-self: start; font-size: 16px; color: var(--soft); }
+.choice-row { position: relative; }
+.choice-row .choice { padding-right: 60px; }
+.choice-row .q-add { position: absolute; top: 50%; right: 4px; margin-top: -22px; }
 .choice-none { min-height: 44px; padding-right: 14px; font-size: 16px; color: var(--soft); text-decoration: underline; text-underline-offset: 4px; }
 .choice-none:hover { color: var(--ink); }
 
@@ -300,6 +308,25 @@ body.ambient.cursor-idle, body.ambient.cursor-idle * { cursor: none !important; 
 .drawer h2 { font-size: 26px; font-weight: 700; line-height: 1.2; }
 .drawer h3 { margin: 24px 0 6px; font-size: 18px; font-weight: 700; }
 .drawer-note { color: var(--soft); }
+/* Up next */
+.q-list { margin: 0; padding: 0; list-style: none; }
+.q-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; column-gap: 16px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+.q-row .choice-art { grid-row: 1 / 3; }
+.q-row .choice-title, .q-row .choice-artist { grid-column: 2; }
+.q-remove, .q-row .q-add { grid-area: 1 / 3 / 3 / 4; }
+.q-add { --ico: var(--ico-plus); }
+.q-play { --ico: var(--ico-play); grid-area: 1 / 4 / 3 / 5; }
+.q-found { grid-template-columns: 56px minmax(0, 1fr) 44px 44px; } /* fixed, so every plus stands in one line */
+.q-mine { grid-template-columns: 56px minmax(0, 1fr) auto auto; background: var(--bg); cursor: grab; }
+.q-grip { --ico: var(--ico-grip); grid-area: 1 / 4 / 3 / 5; cursor: grab; touch-action: none; }
+.q-mine.dragging { position: relative; z-index: 1; cursor: grabbing; box-shadow: 0 6px 24px rgb(0 0 0 / 0.45); }
+.q-mine img { -webkit-user-drag: none; }
+.q-mine { -webkit-user-select: none; user-select: none; }
+.q-find { display: flex; gap: 8px; margin-top: 16px; }
+#findList:not(:empty) { margin-top: 12px; }
+.q-find input { flex: 1; height: 44px; padding: 0 16px; border: 1px solid var(--soft); border-radius: 22px; background: none; color: var(--ink); font: inherit; font-size: 17px; }
+.q-find input::placeholder { color: var(--soft); opacity: 1; }
+.q-find input::-webkit-search-cancel-button { filter: grayscale(1) brightness(2.5); } /* else the browser's blue */
 .history { list-style: none; color: var(--soft); }
 .history:empty::before { content: "Nothing yet."; }
 .row { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); }
@@ -360,7 +387,10 @@ body.ambient.cursor-idle, body.ambient.cursor-idle * { cursor: none !important; 
   --ico-fill: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'/%3E%3C/svg%3E");
   --ico-help: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9.500 9.300a2.600 2.600 0 1 1 3.700 2.700c-.8.4-1.200.9-1.200 1.800M12 16.800v.1'/%3E%3C/svg%3E");
   --ico-out: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 4H5v16h5M15 8l4 4-4 4M19 12H9'/%3E%3C/svg%3E");
+  --ico-queue: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h10M4 18h7M17 12.500v7l5-3.500z'/%3E%3C/svg%3E");
   --ico-share: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V3.500M7.500 7.500 12 3l4.500 4.500M5 12v8h14v-8'/%3E%3C/svg%3E");
+  --ico-grip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 9h14M5 15h14'/%3E%3C/svg%3E");
+  --ico-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
   --ico-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
   --ico-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   --ico-note: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l12-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='16' r='3'/%3E%3C/svg%3E");

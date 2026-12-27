@@ -12,7 +12,8 @@
  * Artist "top tracks" was removed from the Web API (Feb 2026), so an artist plays as
  * its artist context, which Spotify fills with that artist's popular songs.
  */
-const { phoneticTokens, titleSimilarity, artistSimilarity } = require('./text');
+const { normalize, phoneticTokens, titleSimilarity, artistSimilarity } = require('./text');
+const { formatTrack } = require('./resolver');
 
 const PLAY_AT = 0.8; // best score needed to play without asking
 const ASK_AT = 0.5; // below this nothing is offered
@@ -159,21 +160,43 @@ async function resolveAlbum(req, deps) {
   return decide('album', items.map((item, i) => ({ item, score: scoreAlbum(title, artist, item, i) })), 'album');
 }
 
+// Playlist names can be made up ("decd"), and speech recognition writes a real word that sounds
+// the same ("decade", "diked": real log, 2026-12-27). Same consonants in the same order is a
+// match, but only among the user's own few playlists, and an exact title still scores higher.
+const OWN_SOUND_SCORE = 0.85;
+const bones = (text) => phoneticTokens(text).join('').replace(/[aeiouyh]/g, '').replace(/(.)\1+/g, '$1');
+function soundsSame(title, name) {
+  const b = bones(title);
+  return b.length >= 3 && b === bones(cleanName(name));
+}
+
+function scoreOwnPlaylist(titles, item, i) {
+  return Math.max(...titles.map((t) => Math.max(scorePlaylist(t, item, i), soundsSame(t, item.name) ? OWN_SOUND_SCORE : 0)));
+}
+
 async function resolvePlaylist(req, deps) {
-  const title = req.title || req.query || '';
+  // `titles` are the other hearings' versions of the name.
+  const titles = [...new Set([req.title || req.query || '', ...(req.titles || [])])];
   if (req.owner === 'me' && deps.myPlaylists) {
     const mine = await deps.myPlaylists();
-    const scored = mine.map((item, i) => ({ item, score: scorePlaylist(title, item, i) }));
+    const scored = mine.map((item, i) => ({ item, score: scoreOwnPlaylist(titles, item, i) }));
     const r = decide('playlist', scored, 'playlist');
-    if (r.action === 'play') return r;
+    // Several clear matches among the user's own: ask which, a public list is never the answer.
+    if (r.action === 'play' || (r.action === 'choose' && r.confidence >= PLAY_AT)) return r;
     // Not one of the user's own: fall through to a public playlist search.
   }
-  const items = await deps.search(title, 'playlist');
-  return decide('playlist', items.map((item, i) => ({ item, score: scorePlaylist(title, item, i) })), 'playlist');
+  let first = null;
+  for (const title of titles) {
+    const items = await deps.search(title, 'playlist');
+    const r = decide('playlist', items.map((item, i) => ({ item, score: scorePlaylist(title, item, i) })), 'playlist');
+    if (r.action === 'play') return r;
+    if (!first || (first.action === 'not_found' && r.action === 'choose')) first = r;
+  }
+  return first;
 }
 
 /**
- * resolveCollection({ kind, query, title?, artist?, owner? }, deps) -> {
+ * resolveCollection({ kind, query, title?, titles?, artist?, owner? }, deps) -> {
  *   action: 'play' | 'choose' | 'not_found', context?, options, confidence, message
  * }
  */
@@ -190,4 +213,17 @@ async function resolveCollection(req, deps) {
   return result;
 }
 
-module.exports = { resolveCollection, PLAY_AT, ASK_AT };
+/**
+ * The search field of "Up next": what to show for the letters typed so far. Spotify's order is made
+ * for that, so it is kept; the user's own playlists are not in its search and go first.
+ */
+function typed(text, items, mine) {
+  const q = normalize(text);
+  const own = !q ? [] : mine.filter((p) => p.uri && ` ${normalize(p.name)}`.includes(` ${q}`)).slice(0, 2);
+  const songs = items.filter((t) => t.type === 'track' && t.is_playable !== false).slice(0, 5);
+  const lists = items.filter((p) => p.type === 'playlist' && !own.some((o) => o.uri === p.uri)).slice(0, 3);
+  const playlist = (p) => asOption('playlist', p, 0);
+  return [...own.map(playlist), ...songs.map((track) => formatTrack({ track, score: 0 })), ...lists.map(playlist)];
+}
+
+module.exports = { typed, resolveCollection, PLAY_AT, ASK_AT };

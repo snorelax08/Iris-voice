@@ -559,6 +559,17 @@ const tick = () => new Promise((r) => setImmediate(r));
     eq(e.commands, ['play bilivar'], 'commands');
     ok(e.alts[0].includes('play believer'), 'no "believer" in ' + JSON.stringify(e.alts[0]));
   });
+  await test('real log 2026-12-27: "play my decd playlist" stays a playlist request in both hearings', async () => {
+    const { extractIntent } = require('../shared/intent');
+    for (const hindi of ['प्ले माय डी ए सी डी प्लेलिस्ट', 'प्ले माय डाइकेड प्ले लिस्ट']) {
+      const e = await both();
+      e.hear(e.main(), 'iris'); e.hear(e.ear(), 'इरिस'); e.advance(2000);
+      e.hear(e.main(), 'play my decd playlist'); e.hear(e.ear(), hindi); await tick(); e.advance(3000); await tick();
+      const heard = extractIntent(e.commands[0]);
+      eq([heard.intent, heard.entities.owner], ['PLAY_PLAYLIST', 'me'], e.commands[0]);
+      ok(e.alts[0].includes('play my decd playlist'), 'no "decd" in ' + JSON.stringify(e.alts[0]));
+    }
+  });
   await test('real voice: gaana roko', async () => {
     for (const [device, hindi] of [['a iris canaroco', null], ['ires', 'इरिस गाना रोको'], ['a iris gana rupo', null], ['iris donna roku', null]]) {
       const e = await both();
@@ -745,7 +756,13 @@ const tick = () => new Promise((r) => setImmediate(r));
       eq(e.commands, [good], 'commands');
     });
   }
-  await test('"pause pause" -> pause, "next next" -> next once, "play bye bye bye" is a song', async () => {
+  await test('"kyon phir le aya dil" online, "q fairle" on-device -> the online words (real log, 2026-12-27)', async () => {
+    const e = await both();
+    e.hear(e.main(), 'iris'); e.advance(2500);
+    e.hear(e.main(), 'q fairle'); e.hear(e.ear(), 'kyon phir le aya dil'); await tick(); e.advance(3000); await tick();
+    eq(e.commands, ['kyon phir le aya dil'], 'commands');
+  });
+  await test('"pause pause" -> pause, "next next -> next once, "play bye bye bye" is a song', async () => {
     const e = await both();
     e.hear(e.main(), 'iris pause pause'); await tick(); e.advance(4000);
     e.hear(e.main(), 'iris next next'); await tick(); e.advance(4000);

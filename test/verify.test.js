@@ -30,6 +30,7 @@ const cases = [
   ['resume confirmed', ['resume', null, st(A, { paused: true }), [snap(st(A))]], true],
   ['next: track changed', ['next', null, st(A), [snap(st(A)), snap(st(B, { position: 0 }))]], true],
   ['next: same track is not done', ['next', null, st(A), [snap(st(A, { position: 0 }))]], false],
+  ['next: the same song again, from the queue', ['next', A, st(A, { position: 60000 }), [snap(st(A, { position: 200 }))]], true],
   ['next: nothing was playing, cannot confirm', ['next', null, null, [snap(st(B))]], false],
   ['previous: went back a track', ['previous', null, st(A), [snap(st(B, { position: 9000 }))]], true],
   ['previous: restarted the same song', ['previous', null, st(A), [snap(st(A, { position: 300 }))]], true],

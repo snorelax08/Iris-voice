@@ -56,7 +56,7 @@ async function searchSpotify(
   getToken,
   { retries = 1, cacheScope = 'default' } = {}
 ) {
-  if (!TYPES.includes(type)) throw new Error(`unsupported search type: ${type}`);
+  if (!type.split(',').every((t) => TYPES.includes(t))) throw new Error(`unsupported search type: ${type}`);
   // Authenticate before checking the cache.
   const token = await getToken();
 
@@ -84,9 +84,8 @@ async function searchSpotify(
       timeout: 4000
     });
 
-    const bucket = res.data && res.data[type + 's'];
     // Playlist search can contain null entries; drop them here.
-    const items = ((bucket && bucket.items) || []).filter(Boolean);
+    const items = type.split(',').flatMap((t) => ((res.data && res.data[t + 's']) || {}).items || []).filter(Boolean);
 
     cacheSet(cacheKey, items);
 
@@ -124,16 +123,26 @@ async function searchSpotify(
 }
 
 // Phase 2: the signed-in user's own playlists (needs the playlist-read-private scope
-// for private ones). One page of 50 is enough to match a spoken name.
-async function getMyPlaylists(getToken) {
+// for private ones). Spotify sends 50 at a time; older playlists are on the later pages.
+const MY_PLAYLIST_PAGES = 4;
+// With a cacheScope, an answer of the last ten minutes will do: the search field asks on every pause.
+async function getMyPlaylists(getToken, { cacheScope } = {}) {
   const token = await getToken();
+  const cached = cacheScope && cacheGet(`${cacheScope}:my-playlists`);
+  if (cached) return cached;
   try {
-    const res = await axios.get('https://api.spotify.com/v1/me/playlists', {
-      params: { limit: 50 },
-      headers: { Authorization: `Bearer ${token}` },
-      timeout: 4000
-    });
-    return ((res.data && res.data.items) || []).filter(Boolean);
+    const mine = [];
+    for (let page = 0; page < MY_PLAYLIST_PAGES; page++) {
+      const res = await axios.get('https://api.spotify.com/v1/me/playlists', {
+        params: { limit: 50, offset: page * 50 },
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 4000
+      });
+      mine.push(...((res.data && res.data.items) || []).filter(Boolean));
+      if (!res.data || !res.data.next) break;
+    }
+    if (cacheScope) cacheSet(`${cacheScope}:my-playlists`, mine);
+    return mine;
   } catch (err) {
     const status = err.response && err.response.status;
     const error = new Error(`spotify_playlists_failed:${status || err.code || err.message}`);

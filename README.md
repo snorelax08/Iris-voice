@@ -48,6 +48,7 @@ It started with one annoyance. Voice assistants tend to expect one language, spo
 | Get music for a moment | "Iris, play upbeat Punjabi songs for the gym" · "Iris, koi romantic gaana chalao" |
 | Leave something out | "Iris, kuch romantic chalao but Arijit ke alawa" |
 | Control the music | "Iris, pause" · "Iris, agla gaana" · "Iris, volume 40" · "Iris, shuffle on" |
+| Queue songs | "Iris, add this to the queue" · "Iris, play Kesariya next" |
 | Refer back to something | "Iris, play more songs by that artist" · "Iris, play that again" |
 | Find a song from its words | "Iris, play the song whose chorus says don't stop believin" * |
 
@@ -293,6 +294,7 @@ The first number is the fairer one. One of its 58 was a sentence Iris was delibe
 |---|---|
 | Songs, artists, albums, playlists, "that again" | Checked |
 | Pause, next, volume, shuffle, repeat | Checked |
+| Queueing songs, and the "Up next" list | Not checked yet |
 | Follow-up questions | Checked |
 | Waking up and taking commands over music | Checked with one person's voice, in one room |
 | Mood, genre and activity requests | Partly checked |
@@ -316,6 +318,7 @@ Plain JavaScript, HTML and CSS · Node.js and Express · the browser's Web Speec
 | `frontend/context.js` | "That artist", "option two" and answers to questions |
 | `frontend/app.js` | Connects voice, requests and playback |
 | `frontend/spotify.js`, `verify.js` | The Spotify player, and checking that it obeyed |
+| `frontend/queue.js` | The songs waiting their turn |
 | `frontend/eye.js`, `palette.js`, `stage.js`, `iris.js` | The eye, the colours and the page |
 | `frontend/share.js` | The picture for stories and posts |
 | `frontend/flags.js` | Switches for turning features on and off |

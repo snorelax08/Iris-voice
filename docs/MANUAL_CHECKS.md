@@ -236,3 +236,34 @@ Needs a phone with Instagram and WhatsApp, on the hosted Iris (sharing needs htt
 | 8 | Close it and say "Iris, next" | Iris still hears you and the eye is there |
 | 9 | Looks "Player" and "Screen", Story | The same time, buttons and colours as on the Iris screen; the sender's name and the reply bar cover none of it |
 | 10 | Look "Eye", Copy song name, Share picture, Instagram Story, music sticker, paste | The song is found, and its sticker fits under the eye |
+
+## Your own playlists (2026-12-27)
+
+| # | Do this | Pass when |
+|---|---|---|
+| 1 | Say "Iris, play my decd playlist", three times. | Your playlist plays each time. The log shows `"intent":"PLAY_PLAYLIST"` and `Collection (playlist) -> play`. |
+| 2 | Say "Iris, play my ... playlist" with another of your playlists. | That one plays. |
+| 3 | Say "Iris, play Decade". | A song plays, not your playlist. |
+
+## Queue (2026-12-27)
+
+Needs Spotify Premium. Play a song first, with more songs after it (an album or a playlist).
+
+| # | Do this | Pass when |
+|---|---|---|
+| 1 | Say "Iris, add Believer to the queue". | The music goes on, and Iris says "Added Believer to the queue." |
+| 2 | Say "Iris, play Kesariya next", then open "Up next". | Kesariya is first, Believer second, and the rest of the album under "After that". |
+| 3 | Say "Iris, next", twice. | Kesariya plays, then Believer, then the album goes on. |
+| 4 | Say "Iris, add this to the queue", and remove it with the cross. | It is gone, and it doesn't play. |
+| 5 | Queue a song and let the current one end by itself. | The queued song follows. Debug info shows "Queued on Spotify" about 20 seconds before the end. |
+| 6 | The same with the tab in the background, or the phone locked. | The queued song follows. |
+| 7 | "Iris, Kesariya queue mein daal do", "Iris, iske baad Believer bajao". | Both are in the list. |
+| 8 | Say "Iris, queue Phir Le Aya Dil", then "Iris, queue Kabira next". | Both are queued and the music goes on, also when the debug info shows "kyon". |
+| 9 | Say "Iris, play Kyun Main Jaagoon". | It plays: a real "Kyun" title is not queued. |
+| 9a | Say "Iris, play Kyon Na Hum Tum", then the same without "play". | Both times Iris asks, and the first option is "Kyon" (Barfi!). The music goes on until you pick. |
+| 10 | In "Up next", search for a song and tap its plus. Drag songs up and down, on the laptop and on a phone. | The list keeps the new order, and the songs play in it. |
+| 11 | Queue three songs, play the first with "next", then play a song that isn't in the queue. | After that song the queue goes on with the second one, not with the song's album. |
+| 12 | In "Up next", type a few letters of a song, then of one of your own playlists. | Results come while you type, your playlist first. |
+| 13 | Tap the plus of your own playlist, then the play button of a public one. | The first adds its songs to the queue and the music goes on. The second plays. |
+| 14 | Play a playlist, open "Up next", and drag two songs in "After that". Say "Iris, next" a few times. | The songs play in your order, each once. |
+| 15 | Remove all but one song from "After that", then skip past that one. | The playlist goes on behind the songs that were listed, without repeating them. |

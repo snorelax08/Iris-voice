@@ -41,7 +41,9 @@
       case 'resume':
         return (s) => !!s.state && s.state.paused === false;
       case 'next':
-        return (s) => !!s.state && !!beforeUri && trackUris(s.state)[0] !== beforeUri;
+        // `arg`: the queued song that comes next. When it is the playing one again, it jumps back to its start.
+        return (s) => !!s.state && !!beforeUri &&
+          (trackUris(s.state)[0] !== beforeUri || (trackUris(before).includes(arg) && s.state.position < before.position - 1000));
       case 'previous':
         return (s) => !!s.state && !!beforeUri &&
           (trackUris(s.state)[0] !== beforeUri || s.state.position < RESTARTED_MS);

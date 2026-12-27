@@ -483,8 +483,9 @@ const VoiceControl = (() => {
   }
 
   // The consonants say if two spellings are one sound: "case area" and "kesariya" are "ksr".
+  // "ph" is "f": "q fairle" ran instead of "kyon phir le aya dil" (real log, 2026-12-27).
   function soundsAlike(a, b) {
-    const bones = (t) => tokens(t).join(' ').replace(/^play /, '').replace(/[aeiouyh ]/g, '').replace(/[cq]/g, 'k').replace(/z/g, 's').replace(/(.)\1+/g, '$1');
+    const bones = (t) => tokens(t).join(' ').replace(/^play /, '').replace(/ph/g, 'f').replace(/[aeiouyh ]/g, '').replace(/[cq]/g, 'k').replace(/z/g, 's').replace(/(.)\1+/g, '$1');
     const x = bones(a);
     const y = bones(b);
     return lev(x, y) <= Math.max(x.length, y.length) / 2;

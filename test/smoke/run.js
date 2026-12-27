@@ -1,6 +1,6 @@
 // Browser smoke test (optional; needs Chromium + Playwright, not part of `npm test`).
 //   npm run smoke            -> runs the contract behaviours headlessly
-//   npm run smoke -- page    -> only test/smoke/page.js (also: scenarios, bugfixes, phone)
+//   npm run smoke -- page    -> only test/smoke/page.js (also: scenarios, bugfixes, phone, queue)
 //   SCREENS=1 npm run smoke  -> also writes docs/screens/*.png at 390x844 and 1440x900
 //
 // The REAL frontend is served from disk through Playwright request interception; the
@@ -36,6 +36,8 @@ const T = {
   believer: track('believer', 'Believer', ['Imagine Dragons'], 'believer', 0.94),
   believerLive: track('believerlive', 'Believer - Live', ['Imagine Dragons'], 'believer', 0.61),
   iris: track('iris', 'Iris', ['The Goo Goo Dolls'], 'iris', 0.82),
+  kyon: track('kyon', 'Kyon', ['Pritam'], null, 0.4),
+  naTum: track('natum', 'Na Tum Jaano Na Hum', ['Lucky Ali'], null, 0.82),
   irisPastel: track('irispastel', 'Iris', ['Pastel Ghost'], 'pastel', 0.71),
   strongerK: track('strongerk', 'Stronger', ['Kanye West'], 'stronger', 0.66),
   strongerC: track('strongerc', "Stronger (What Doesn't Kill You)", ['Kelly Clarkson'], 'stronger', 0.62),
@@ -51,6 +53,9 @@ function resolve(query) {
     const options = [T.strongerK, T.strongerC, T.strongerB];
     return { body: { action: 'choose', options, confidence: 0.66, source: 'fake', message: 'Did you mean: ' + options.map((o, i) => `${i + 1}) ${who(o)}`).join(', ') + '? Say "option one", "two" or "three".', debug: { ms: 3, top: [] } } };
   }
+  // "kyon na hum tum" is a line of "Kyon"; without "kyon" it finds another song.
+  if (/^kyon na hum/.test(q)) return { body: { action: 'choose', options: [T.kyon], confidence: 0.4, source: 'fake', message: 'Did you mean: 1) Kyon by Pritam? Say "option one", "two" or "three".', debug: { ms: 3, top: [] } } };
+  if (q === 'na hum tum') return { body: { action: 'play', track: T.naTum, alternatives: [], confidence: 0.82, source: 'fake', message: `Playing ${who(T.naTum)}.`, debug: { ms: 3, top: [] } } };
   return { body: { action: 'not_found', options: [], confidence: 0, source: 'fake', message: "I couldn't find that song. Try saying the title and the artist.", debug: { ms: 3, top: [] } } };
 }
 
@@ -117,6 +122,20 @@ async function newPage(browser, { loggedIn = true, viewport = { width: 1440, hei
       const r = resolve(body.query || '');
       await new Promise((res) => setTimeout(res, 120));
       return route.fulfill({ status: r.status || 200, contentType: 'application/json', body: JSON.stringify(r.body) });
+    }
+    if (p === '/api/search') {
+      const q = JSON.parse(req.postData() || '{}').text.toLowerCase();
+      (state.searches = state.searches || []).push(q);
+      await new Promise((res) => setTimeout(res, 80));
+      if (q === 'fail') return route.fulfill({ status: 502, contentType: 'application/json', body: '{}' });
+      const mix = (id, name, by) => ({ ...ctxOpt('playlist', id, name, `Playlist by ${by}`) });
+      const results = 'believer'.startsWith(q) ? [T.believer, T.believerLive, mix('mix', 'Believer Mix', 'Someone'), mix('shut', 'Believer Radio', 'Spotify')] : [];
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ results }) });
+    }
+    if (p === '/api/playlist-songs') {
+      const { id } = JSON.parse(req.postData() || '{}');
+      if (id === 'shut') return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ tracks: [T.kyon, T.naTum] }) });
     }
     if (p === '/api/collection') {
       const body = JSON.parse(req.postData() || '{}');
@@ -202,7 +221,7 @@ async function main() {
   const browser = await chromium.launch();
   try {
     const only = process.argv[2]; // e.g. `npm run smoke -- page` runs one file
-    for (const file of ['scenarios', 'bugfixes', 'page', 'phone']) {
+    for (const file of ['scenarios', 'bugfixes', 'page', 'phone', 'queue']) {
       if (!only || only === file) await require(`./${file}`)(browser, module.exports);
     }
   } catch (err) {
