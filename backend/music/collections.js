@@ -180,7 +180,8 @@ async function resolvePlaylist(req, deps) {
     const mine = await deps.myPlaylists();
     const scored = mine.map((item, i) => ({ item, score: scoreOwnPlaylist(titles, item, i) }));
     const r = decide('playlist', scored, 'playlist');
-    if (r.action === 'play') return r;
+    // Several clear matches among the user's own: ask which, a public list is never the answer.
+    if (r.action === 'play' || (r.action === 'choose' && r.confidence >= PLAY_AT)) return r;
     // Not one of the user's own: fall through to a public playlist search.
   }
   let first = null;
