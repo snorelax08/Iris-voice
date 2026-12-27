@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — "play my decd playlist" searched for songs (2026-12-27)
+
+From a real laptop log: on-device recognition heard "play my decd playlist", the online Hindi one "play may di e si di plelist". Only the online words were used, so Iris searched for a song, and once played "Decade". Tested with a stand-in Spotify only; the real one is in `docs/MANUAL_CHECKS.md` "Your own playlists".
+
+- "My" and "playlist" in Hindi letters now come out as those words.
+- When any hearing is "my ... playlist", Iris looks for a playlist, with the name from every hearing.
+- Among your own playlists, a name with the same consonants counts too: "decade" and "diked" find "decd". An exact name still wins.
+- Up to 200 of your playlists are searched, not only the first 50.
+
 ## Unreleased — several people (2026-12-24)
 
 Checked with a pretend Spotify, in memory and on a real Postgres. Not tried yet with two real accounts.

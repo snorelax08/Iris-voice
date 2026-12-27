@@ -1,5 +1,11 @@
 # TASKS.md — Iris Post-Audit Work
 
+## Your own playlists by voice (2026-12-27)
+
+- [x] "Play my decd playlist" with two different hearings (code + offline tests)
+- [ ] `docs/MANUAL_CHECKS.md` "Your own playlists" on the real account
+- [ ] Next: queue feature
+
 ## iPhone fixes (2026-12-24)
 
 - [x] Deaf recognizer, double commands, "mr raju", songs that don't start, crowded top bar (code + offline tests)

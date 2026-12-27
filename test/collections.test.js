@@ -42,12 +42,13 @@ const CATALOG = {
     ]
   },
   playlist: {
+    decade: [playlist('pubdecade', 'Decade', 'someone')],
     workout: [playlist('pubworkout', 'Workout Beats', 'Spotify user')],
     'punjabi 101': [playlist('p101', 'PUNJABI 101', 'someone'), playlist('p101b', 'Punjabi 101', 'another'), playlist('p101c', 'Punjabi 101', 'third')]
   }
 };
 
-const mine = [playlist('myworkout', 'Workout', 'me'), playlist('mychill', 'Chill evenings', 'me')];
+const mine = [playlist('myworkout', 'Workout', 'me'), playlist('mychill', 'Chill evenings', 'me'), playlist('decd', 'DECD', 'me')];
 const deps = {
   search: async (q, type) => (CATALOG[type][q.toLowerCase()] || []),
   myPlaylists: async () => mine
@@ -73,14 +74,23 @@ const cases = [
     [album('aashiqui2', 'Aashiqui 2', ['Mithoon'], '2013-03-20'), album('aashiqui2b', 'Aashiqui 2', ['Mithoon'], '2013-03-20'), album('mashup', 'Aashiqui 2 Mashup', ['DJ Someone'], '2014-01-01')]],
   [{ kind: 'album', title: 'aashiqui 2 mashup' }, { action: 'play', uri: 'spotify:album:mashup' }], // asked for the mashup: not demoted
   [{ kind: 'playlist', title: 'workout', owner: 'me' }, { action: 'play', uri: 'spotify:playlist:myworkout' }],
-  [{ kind: 'playlist', title: 'punjabi 101' }, { action: 'play', uri: 'spotify:playlist:p101' }]
+  [{ kind: 'playlist', title: 'punjabi 101' }, { action: 'play', uri: 'spotify:playlist:p101' }],
+  // Real log 2026-12-27: the user's playlist "decd", with the titles both hearings wrote.
+  [{ kind: 'playlist', title: 'di e si di', titles: ['decd'], owner: 'me' }, { action: 'play', uri: 'spotify:playlist:decd' }],
+  [{ kind: 'playlist', title: 'diked', titles: ['decade', 'dekar'], owner: 'me' }, { action: 'play', uri: 'spotify:playlist:decd' }],
+  [{ kind: 'playlist', title: 'decade' }, { action: 'play', uri: 'spotify:playlist:pubdecade' }], // no "my": a public one
+  [{ kind: 'playlist', title: 'van o van', titles: ['punjabi 101'] }, { action: 'play', uri: 'spotify:playlist:p101' }],
+  [{ kind: 'playlist', title: 'gym', owner: 'me' }, { action: 'not_found' }],
+  // Two of the user's own fit: ask, don't say "not found" or play a stranger's "Decade".
+  [{ kind: 'playlist', title: 'decade', titles: ['decd'], owner: 'me' }, { action: 'choose' }, null,
+    [playlist('mydecade', 'Decade', 'me'), playlist('decd', 'DECD', 'me')]]
 ];
 
 (async () => {
   let fails = 0;
-  for (const [req, want, items] of cases) {
+  for (const [req, want, items, own] of cases) {
     // An optional third element replaces the search results for that one case.
-    const r = await resolveCollection(req, items ? { ...deps, search: async () => items } : deps);
+    const r = await resolveCollection(req, { ...deps, ...(items && { search: async () => items }), ...(own && { myPlaylists: async () => own }) });
     const uri = r.context && r.context.uri;
     const pass = r.action === want.action && (!want.uri || uri === want.uri);
     if (!pass) fails++;

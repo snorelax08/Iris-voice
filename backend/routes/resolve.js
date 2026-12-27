@@ -96,6 +96,7 @@ router.post('/collection', async (req, res) => {
     kind,
     query: str(body.query),
     title: str(body.title),
+    titles: (Array.isArray(body.titles) ? body.titles : []).map(str).filter(Boolean).slice(0, 3),
     artist: str(body.artist),
     owner: body.owner === 'me' ? 'me' : '',
     orTitle: body.orTitle === true

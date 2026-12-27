@@ -236,3 +236,11 @@ Needs a phone with Instagram and WhatsApp, on the hosted Iris (sharing needs htt
 | 8 | Close it and say "Iris, next" | Iris still hears you and the eye is there |
 | 9 | Looks "Player" and "Screen", Story | The same time, buttons and colours as on the Iris screen; the sender's name and the reply bar cover none of it |
 | 10 | Look "Eye", Copy song name, Share picture, Instagram Story, music sticker, paste | The song is found, and its sticker fits under the eye |
+
+## Your own playlists (2026-12-27)
+
+| # | Do this | Pass when |
+|---|---|---|
+| 1 | Say "Iris, play my decd playlist", three times. | Your playlist plays each time. The log shows `"intent":"PLAY_PLAYLIST"` and `Collection (playlist) -> play`. |
+| 2 | Say "Iris, play my ... playlist" with another of your playlists. | That one plays. |
+| 3 | Say "Iris, play Decade". | A song plays, not your playlist. |

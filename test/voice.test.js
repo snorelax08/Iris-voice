@@ -559,6 +559,17 @@ const tick = () => new Promise((r) => setImmediate(r));
     eq(e.commands, ['play bilivar'], 'commands');
     ok(e.alts[0].includes('play believer'), 'no "believer" in ' + JSON.stringify(e.alts[0]));
   });
+  await test('real log 2026-12-27: "play my decd playlist" stays a playlist request in both hearings', async () => {
+    const { extractIntent } = require('../shared/intent');
+    for (const hindi of ['प्ले माय डी ए सी डी प्लेलिस्ट', 'प्ले माय डाइकेड प्ले लिस्ट']) {
+      const e = await both();
+      e.hear(e.main(), 'iris'); e.hear(e.ear(), 'इरिस'); e.advance(2000);
+      e.hear(e.main(), 'play my decd playlist'); e.hear(e.ear(), hindi); await tick(); e.advance(3000); await tick();
+      const heard = extractIntent(e.commands[0]);
+      eq([heard.intent, heard.entities.owner], ['PLAY_PLAYLIST', 'me'], e.commands[0]);
+      ok(e.alts[0].includes('play my decd playlist'), 'no "decd" in ' + JSON.stringify(e.alts[0]));
+    }
+  });
   await test('real voice: gaana roko', async () => {
     for (const [device, hindi] of [['a iris canaroco', null], ['ires', 'इरिस गाना रोको'], ['a iris gana rupo', null], ['iris donna roku', null]]) {
       const e = await both();
