@@ -1,0 +1,157 @@
+// Run with: npm test. The queue: what counts as a queue request (shared/intent.js), what goes in
+// (frontend/context.js) and when a song is handed to Spotify (frontend/queue.js). Spotify is a fake
+// here; the real one is in docs/MANUAL_CHECKS.md, "Queue".
+'use strict';
+const { extractIntent } = require('../shared/intent');
+const C = require('../frontend/context');
+const Q = require('../frontend/queue');
+
+let fails = 0;
+const check = (ok, label) => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  queue ${label}`); };
+
+// ---- phrases. [said, queue, query]
+for (const [said, queue, query] of [
+  ['queue Kesariya', 'add', 'kesariya'],
+  ['queue up Kesariya', 'add', 'kesariya'],
+  ['add Kesariya to the queue', 'add', 'kesariya'],
+  ['can you add Believer by Imagine Dragons to my queue please', 'add', 'believer by imagine dragons'],
+  ['put Kesariya in the queue', 'add', 'kesariya'],
+  ['add the song Kesariya to the queue', 'add', 'kesariya'],
+  ['add Kesariya song to the queue', 'add', 'kesariya song'],
+  ['add this to the queue', 'add', 'this song'],
+  ['queue this song', 'add', 'this song'],
+  ['queue Pause', 'add', 'pause'],
+  ['play Kesariya next', 'next', 'kesariya'],
+  ['play this next', 'next', 'this song'],
+  ['play Kesariya after this song', 'next', 'kesariya'],
+  ['add Kesariya to the top of the queue', 'next', 'kesariya'],
+  ['Kesariya queue mein daal do', 'add', 'kesariya'],
+  ['Kesariya ko queue me add karo', 'add', 'kesariya'],
+  ['ye gaana queue mein daal do', 'add', 'this song'],
+  ['iske baad Kesariya bajao', 'next', 'kesariya'],
+  ['agla gaana Kesariya bajao', 'next', 'kesariya'],
+  // what the online Hindi recognizer's words come out as (hindi.js)
+  ['add kesariya tu d kyu', 'add', 'kesariya'],
+  ['kesariya kyu men dal do', 'add', 'kesariya'],
+  ['isake bad kesariya bajao', 'next', 'kesariya'],
+  ['add kesariya to cue', 'add', 'kesariya']
+]) {
+  const i = extractIntent(said);
+  check(i.type === 'play_song' && i.queue === queue && i.query === query, `"${said}" -> ${i.queue} "${i.query}"`);
+}
+for (const [said, type, query] of [
+  ['play next', 'next'], ['play the next song', 'next'], ['agla gaana chalao', 'next'], ['agla gaana zara chalao', 'next'],
+  ['shuffle the queue', 'shuffle_on'], ['repeat this queue', 'repeat_context'],
+  ['play Thank U, Next', 'play_song', 'thank u next'], ["play Who's Next", 'play_song', 'whos next'],
+  ['play Dancing Queen', 'play_song', 'dancing queen'], ['play Cue the Rain', 'play_song', 'cue the rain'],
+  ['kyu ho gaya', 'play_song', 'kyu ho gaya'], ['play Heart to Heart', 'play_song', 'heart to heart']
+]) {
+  const i = extractIntent(said);
+  check(i.type === type && !i.queue && (!query || i.query === query), `"${said}" stays ${i.type} ${i.query || ''}`);
+}
+const opt = extractIntent('add option two to the queue');
+check(opt.type === 'select_option' && opt.index === 1 && opt.queue === 'add', '"add option two to the queue" picks and queues');
+
+// ---- what goes in
+const NOW = { uri: 'spotify:track:now', name: 'Now', artistName: 'A', artistUri: 'spotify:artist:a' };
+const plan = (said, now = NOW) => C.plan(extractIntent(said), { now, options: [], current: -1 });
+check(plan('add this to the queue').do === 'queue' && plan('add this to the queue').target === NOW, '"this" is the song playing');
+check(plan('add this to the queue', null).do === 'ask', '"this" with nothing playing asks');
+check(plan('add Kesariya to the queue').do === 'none', 'a title goes to the song search');
+for (const said of ['add songs by Arijit to the queue', 'queue some sad songs', 'add my workout playlist to the queue', 'add another sad song to the queue']) {
+  const p = plan(said);
+  check(p.do === 'ask' && p.awaiting && p.awaiting.queue === 'add', `"${said}" asks for one song`);
+  if (p.awaiting) check(C.answer(extractIntent('Kesariya'), { ...p.awaiting, at: 0 }, 1).queue === 'add', '... and the answer is queued, not played');
+}
+const hear = (said, ...others) => C.queueHearings(extractIntent(said), others.map(extractIntent));
+check(hear('add kesariya to the few', 'add kesariya to the queue').queue === 'add', 'one hearing of the queue is enough');
+check(hear('next', 'play kesariya next').queue === 'next', '"next" loses to "play kesariya next"');
+check(hear('pause', 'queue pause').type === 'pause', 'another command stays');
+check(!hear('play kesariya', 'play kesari').queue, 'a play stays a play');
+
+// ---- when a song goes to Spotify
+const song = (id) => ({ uri: `spotify:track:${id}`, name: id, artists: ['X'] });
+const at = (id, position, more) => ({ uri: `spotify:track:${id}`, asked: `spotify:track:${id}`, position, duration: 200000, playing: true, ...more });
+const names = (q) => q.items().map((i) => i.name + (i.sent ? '*' : '')).join(' ');
+const settle = () => new Promise((r) => setTimeout(r, 5));
+function make(o = {}) {
+  const s = { sent: [], inList: true, ok: true, time: 0 };
+  s.q = Q.create({
+    send: async (uri) => { s.sent.push(uri.split(':')[2]); return s.ok; },
+    lined: async () => s.inList, changed() {}, now: () => s.time, ...o
+  });
+  return s;
+}
+(async () => {
+  let s = make();
+  s.q.add(song('a')); s.q.add(song('b')); s.q.add(song('c'), true);
+  check(names(s.q) === 'c a b', '"next" goes before the others');
+  await s.q.onSong(at('now', 1000)); await settle();
+  check(!s.sent.length, 'nothing goes to Spotify early in a song');
+  s.q.progress(181000); await settle();
+  check(names(s.q) === 'c* a b' && s.sent.join() === 'c', 'near the end the first one goes');
+  s.q.progress(186000); await settle();
+  check(s.sent.length === 1, '... only once');
+  const [c, a] = s.q.items();
+  check(s.q.remove(c.id) === false, 'a song Spotify has cannot be taken back');
+  s.q.add(song('d'), true);
+  check(names(s.q) === 'c* d a b', '"next" goes behind the song Spotify has');
+  check(s.q.remove(a.id) && names(s.q) === 'c* d b', 'a waiting song can be removed');
+  await s.q.onSong(at('c', 0));
+  check(names(s.q) === 'd b', 'a song leaves the list when it starts');
+
+  s = make();
+  s.q.add(song('a')); s.q.add(song('b'));
+  await s.q.onSong(at('now', 1000));
+  await s.q.handOver();
+  await s.q.onSong(at('now', 1500, { playing: false }));
+  check(names(s.q) === 'a* b', 'a pause changes nothing');
+  await s.q.onSong(at('other', 0));
+  check(names(s.q) === 'a* b', 'another play leaves the queue waiting');
+  await s.q.onSong(at('relinked', 0, { asked: 'spotify:track:a' }));
+  check(names(s.q) === 'b', 'a relinked song is recognised');
+
+  s = make();
+  s.q.add(song('a')); s.q.add(song('b'));
+  await s.q.onSong(at('now', 1000));
+  await s.q.handOver();
+  s.inList = null;
+  await s.q.onSong(at('x', 0));
+  check(names(s.q) === 'a* b', "it stays when Spotify doesn't say");
+  s.inList = false;
+  await s.q.onSong(at('y', 0));
+  check(names(s.q) === 'b', 'a song that played unseen does not block the rest');
+
+  s = make();
+  s.q.add(song('now'));
+  await s.q.onSong(at('now', 185000)); await settle();
+  check(names(s.q) === 'now*', 'the song playing can be queued');
+  await s.q.onSong(at('now', 0));
+  check(names(s.q) === '', '... and leaves when it starts again');
+
+  s = make();
+  s.ok = false;
+  s.q.add(song('a'));
+  await s.q.onSong(at('now', 185000)); await settle();
+  s.q.progress(186000); await settle();
+  check(s.sent.length === 1 && names(s.q) === 'a', 'after a refusal the song waits');
+  s.ok = true; s.time = 11000;
+  s.q.progress(191000); await settle();
+  check(s.sent.length === 2 && names(s.q) === 'a*', '... and is offered again later');
+
+  s = make();
+  s.q.add(song('a'));
+  await s.q.onSong(at('now', 130000), true); await settle();
+  check(names(s.q) === 'a*', 'a hidden page hands over earlier');
+
+  s = make();
+  s.q.add(song('a'));
+  await s.q.onSong(at('now', 190000, { playing: false })); await settle();
+  check(!s.sent.length, 'not while paused');
+
+  const list = ['s', 'x', 'now', 'x', 'y'].map((id) => ({ uri: `spotify:track:${id}` }));
+  check(Q.after(list, 'spotify:track:s', 'spotify:track:now').map((t) => t.uri.split(':')[2]).join() === 'x,y', '"after that" has no repeats');
+
+  console.log(fails ? `\n${fails} QUEUE TEST(S) FAILED` : '\nALL QUEUE TESTS PASSED');
+  process.exit(fails ? 1 : 0);
+})();

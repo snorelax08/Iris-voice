@@ -35,9 +35,10 @@
       <button id="ambientBtn" class="icon-btn" type="button">Fill the screen with the eye</button>
       <button id="diagBtn" class="icon-btn" type="button" aria-expanded="false" aria-controls="diag">Help and diagnostics</button>
       <div class="menu-wrap">
-        <button id="menuBtn" class="icon-btn" type="button" aria-expanded="false" aria-controls="menu">Share or log out</button>
+        <button id="menuBtn" class="icon-btn" type="button" aria-expanded="false" aria-controls="menu">Up next, share or log out</button>
         <div id="menuShade" class="menu-shade"></div>
         <div id="menu" class="menu" hidden>
+          <button id="queueBtn" type="button">Up next</button>
           <button id="shareBtn" type="button">Share this screen</button>
           <button id="logoutBtn" type="button">Log out of Spotify</button>
         </div>
@@ -99,6 +100,8 @@
           <button id="dockPrev" class="t-btn t-prev" type="button" aria-label="Previous track"></button>
           <button id="dockPlay" class="t-btn t-play" type="button" aria-label="Play"></button>
           <button id="dockNext" class="t-btn t-next" type="button" aria-label="Next track"></button>
+          <button id="dockQueue" class="t-btn t-queue" type="button" aria-label="Up next" title="Up next" aria-expanded="false"
+            aria-controls="upNext"></button>
           <button id="dockVolBtn" class="t-btn t-vol" type="button" aria-label="Volume" aria-expanded="false"
             aria-controls="dockVol"></button>
           <label class="vol">
@@ -119,6 +122,20 @@
 
   <p id="ambientText" class="ambient-text" aria-hidden="true"></p>
 
+  <aside id="upNext" class="drawer" aria-labelledby="upNextTitle">
+    <div class="drawer-head">
+      <h2 id="upNextTitle">Up next</h2>
+      <button id="upNextClose" class="icon-btn" type="button">Close</button>
+    </div>
+    <h3>Your queue</h3>
+    <ol id="queueList" class="q-list"></ol>
+    <p id="queueNote" class="drawer-note" aria-live="polite"></p>
+    <div id="afterPart" class="hidden">
+      <h3>After that</h3>
+      <ol id="afterList" class="q-list"></ol>
+    </div>
+  </aside>
+
   <aside id="diag" class="drawer" aria-label="Help and diagnostics">
     <div class="drawer-head">
       <h2>Help and diagnostics</h2>
@@ -126,7 +143,7 @@
     </div>
     <h3>Things you can say</h3>
     <p class="drawer-note">“Iris, play Believer”, “Iris, kesariya bajao”, “Iris, pause”, “Iris, next”, “Iris, volume
-      up”, “Iris, shuffle on”, “Iris, option two”. Or tap the eye and just say the song.</p>
+      up”, “Iris, shuffle on”, “Iris, option two”, “Iris, add this to the queue”, “Iris, play Believer next”. Or tap the eye and just say the song.</p>
     <div id="localSpeech" class="hidden">
       <h3>Hearing you over music</h3>
       <p id="localSpeechNote" class="drawer-note" aria-live="polite">Chrome can recognise your voice on this computer, which hears “Iris” better
@@ -210,6 +227,7 @@
   <script src="/shared/intent.js"></script>
   <script src="verify.js"></script>
   <script src="context.js"></script>
+  <script src="queue.js"></script>
   <script src="spotify.js"></script>
   <script src="hindi.js"></script>
   <script src="voice.js"></script>

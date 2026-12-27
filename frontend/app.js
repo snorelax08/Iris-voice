@@ -72,7 +72,9 @@ document.addEventListener('DOMContentLoaded', () => {
     return "high";
   }
 
-  function commandCategory(type) {
+  function commandCategory(type, queue) {
+    if (queue) return "queue";
+
     const categories = {
       play_song: "song_request",
       select_option: "song_selection",
@@ -354,10 +356,13 @@ document.addEventListener('DOMContentLoaded', () => {
     expires: 0
   };
 
-  function setPending(options, current = -1) {
+  // queue: 'add' | 'next' when the pick is for the queue; queued: the id of the song put there.
+  function setPending(options, current = -1, queue = null) {
     pending = {
       options: options || [],
       current,
+      queue,
+      queued: null,
       expires: Date.now() + 60000
     };
   }
@@ -447,6 +452,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // "Add X to the queue" / "play X next". Changes nothing about the song that is playing.
+  async function queueTrack(track, how, seq, commandId, alternatives = []) {
+    if (track.kind) { askUser('I can only queue one song at a time. Which song?', seq, { kind: 'song', queue: how }); return; }
+    const playing = await SpotifyController.currentState().catch(() => null);
+    if (seq !== commandSeq) return;
+    if (!playing) { // nothing to wait for
+      pending.queue = null;
+      await playResolved(track, seq, commandId);
+      return;
+    }
+    if (pending.queued) SpotifyController.queueRemove(pending.queued); // picked another one instead
+    pending.queued = SpotifyController.queueAdd(track, how === 'next');
+    dlog(`Queue: ${who(track)} (${how})`);
+    analytics.capture("command_action_completed", { command_id: commandId, command_category: "queue", success: true });
+    resolvedUi({
+      action: 'queued',
+      message: how === 'next' ? `${track.name} plays next.` : `Added ${track.name} to the queue.`,
+      options: alternatives.length ? [track, ...alternatives] : [],
+      alternatives
+    });
+  }
+
   function resolvedUi(detail) {
     try {
       window.dispatchEvent(new CustomEvent('akon:resolved', { detail }));
@@ -462,7 +489,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return Object.assign(new Error(`${name} returned ${res.status}`), { say });
   }
 
-  async function resolveAndPlay(query, alternatives, implicit, seq, commandId, fromLlm) {
+  async function resolveAndPlay(query, alternatives, implicit, seq, commandId, fromLlm, queue = null) {
     nowPlayingEl.textContent = `Searching: ${query}...`;
 
     const searchStartedAt = Date.now();
@@ -479,7 +506,7 @@ document.addEventListener('DOMContentLoaded', () => {
           query,
           alternatives,
           implicit,
-          noReinterpret: !!fromLlm
+          noReinterpret: !!fromLlm || !!queue // a command from the LLM would forget the queue
         })
       });
 
@@ -527,7 +554,11 @@ document.addEventListener('DOMContentLoaded', () => {
       used_llm_fallback: result.source === "llm"
     });
 
-    if (seq !== commandSeq) return;
+    if (seq !== commandSeq) {
+      // Songs queued in quick succession: the next one must not cancel this one.
+      if (queue && result.action === 'play') SpotifyController.queueAdd(result.track, queue === 'next');
+      return;
+    }
 
     const top = (result.debug && result.debug.top) || [];
 
@@ -548,6 +579,12 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    if (result.action === 'play' && queue) {
+      setPending([result.track, ...result.alternatives], 0, queue);
+      await queueTrack(result.track, queue, seq, commandId, result.alternatives);
+      return;
+    }
+
     if (result.action === 'play') {
       setPending([result.track, ...result.alternatives], 0);
 
@@ -565,7 +602,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (result.action === 'choose') {
-      setPending(result.options);
+      setPending(result.options, -1, queue);
 
       nowPlayingEl.textContent = result.message;
       dlog(result.message, 'warn');
@@ -725,6 +762,7 @@ document.addEventListener('DOMContentLoaded', () => {
       case 'play': {
         const i = opts.indexOf(p.target);
         if (i >= 0) pending.current = i;
+        if (i >= 0 && pending.queue) { await queueTrack(p.target, pending.queue, seq, commandId); return true; }
         await playResolved(p.target, seq, commandId);
         return true;
       }
@@ -736,6 +774,10 @@ document.addEventListener('DOMContentLoaded', () => {
         return true;
       case 'resume':
         await runControl(commandId, 'resume', 'resume', undefined, seq);
+        return true;
+      case 'queue':
+        setPending([p.target], 0, intent.queue);
+        await queueTrack(p.target, intent.queue, seq, commandId);
         return true;
       case 'ask':
         askUser(p.message, seq, p.awaiting);
@@ -805,11 +847,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const others = altCommands.map((a) => AkonIntent.extractIntent(a));
     const intent = awaiting && Date.now() - awaiting.at < IrisContext.AWAIT_MS
       ? IrisContext.answer(heard, awaiting, Date.now())
-      : IrisContext.playlistHearings(IrisContext.misheard(heard, others, altCommands), others);
+      : IrisContext.queueHearings(IrisContext.playlistHearings(IrisContext.misheard(heard, others, altCommands), others), others);
     awaiting = null;
     if (intent.misheard) dlog(`Took "${intent.misheard}" as "${intent.type}"`);
     if (intent.answered) dlog(`Answer to the last question (${intent.answered}): "${intent.query}"`);
-    const category = commandCategory(intent.type);
+    const category = commandCategory(intent.type, intent.queue);
 
     const isTapped = fullTranscript.includes("(tapped)");
 
@@ -839,6 +881,8 @@ document.addEventListener('DOMContentLoaded', () => {
             .map((a) => AkonIntent.extractIntent(a))
             .filter((i) => i.type === 'play_song')
             .map((i) => i.query);
+          // The queue request came from another hearing: this one may have the better spelling.
+          if (intent.queue && !heard.queue && heard.type === 'play_song') alts.push(heard.query);
 
           await resolveAndPlay(
             intent.query,
@@ -846,7 +890,8 @@ document.addEventListener('DOMContentLoaded', () => {
             intent.implicit,
             seq,
             commandId,
-            fromLlm
+            fromLlm,
+            intent.queue
           );
 
           break;
@@ -863,7 +908,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
           if (opts[intent.index]) {
             pending.current = intent.index;
-            await playResolved(opts[intent.index], seq, commandId);
+            const how = intent.queue || pending.queue;
+            if (how) await queueTrack(opts[intent.index], how, seq, commandId);
+            else await playResolved(opts[intent.index], seq, commandId);
           } else if (opts.length > 1 || /^(option|choice)\b|^(?!number).+\s(one|option|wala|vala|waala)$/.test(intent.fallbackQuery)) {
             // "option two" with nothing to pick from searched for a song called "Option Two".
             askUser(opts.length
@@ -886,6 +933,24 @@ document.addEventListener('DOMContentLoaded', () => {
           const opts = pendingOptions();
           const nextIdx = pending.current + 1;
 
+          // "No, not that one" about a queued song must not touch the one playing.
+          if (pending.queued && !SpotifyController.queueItems().some((x) => x.id === pending.queued)) {
+            pending.queue = pending.queued = null; // it is playing by now
+          }
+          if (pending.queued && opts.length) {
+            const wrong = opts[pending.current];
+            if (!SpotifyController.queueRemove(pending.queued)) {
+              askUser(`${wrong.name} is already lined up on Spotify. Say next when it starts.`, seq);
+              break;
+            }
+            pending.queued = null;
+            if (!opts[nextIdx]) {
+              askUser(`Took ${wrong.name} out of the queue.`, seq);
+              setPending([]);
+              break;
+            }
+          }
+
           if (opts[nextIdx]) {
             analytics.capture("song_option_selected", {
               command_id: commandId,
@@ -895,7 +960,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
             pending.current = nextIdx;
 
-            await playResolved(opts[nextIdx], seq, commandId);
+            if (pending.queue) await queueTrack(opts[nextIdx], pending.queue, seq, commandId);
+            else await playResolved(opts[nextIdx], seq, commandId);
           } else {
             await runControl(commandId, "next", 'next', undefined, seq);
           }

@@ -113,8 +113,8 @@ body:not(.signed-in) .top-actions { visibility: hidden; }
 #micBtn[aria-pressed="true"] { --ico: var(--ico-mic-off); }
 #ambientBtn { --ico: var(--ico-fill); }
 #diagBtn { --ico: var(--ico-help); }
-#diagClose, #shareClose { --ico: var(--ico-close); }
-body:not(.ambient-on) #ambientBtn, body.no-drawer #diagBtn, body.no-drawer .drawer { display: none; }
+#diagClose, #shareClose, #upNextClose, .q-remove { --ico: var(--ico-close); }
+body:not(.ambient-on) #ambientBtn, body.no-drawer #diagBtn, body.no-drawer #diag { display: none; }
 
 /* ------------------------------------------------------------------ menu: share, log out
    The button is a small iris in the song's colours; the pupil widens while the menu is open. */
@@ -153,6 +153,7 @@ body:not(.ambient-on) #ambientBtn, body.no-drawer #diagBtn, body.no-drawer .draw
 .menu button::before { content: ""; flex: none; width: 22px; height: 22px; background: currentColor; -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; }
 .menu button:hover { background: color-mix(in srgb, var(--bg) 14%, transparent); }
 .menu :focus-visible { outline-color: var(--bg); outline-offset: -3px; }
+#queueBtn { --ico: var(--ico-queue); }
 #shareBtn { --ico: var(--ico-share); }
 #logoutBtn { --ico: var(--ico-out); }
 
@@ -258,6 +259,7 @@ input::-moz-range-thumb { width: 17px; height: 17px; border: 0; border-radius: 5
 .t-shuffle[aria-busy="true"] { opacity: 0.5; }
 .t-prev { --ico: var(--ico-prev); }
 .t-next { --ico: var(--ico-next); }
+.t-queue { --ico: var(--ico-queue); }
 .t-vol { --ico: var(--ico-vol); display: none; }
 .t-play { --ico: var(--ico-play); width: 64px; height: 64px; margin: 0 6px; background: var(--accent); color: var(--bg); }
 .t-play:hover { background: var(--ink); }
@@ -300,6 +302,12 @@ body.ambient.cursor-idle, body.ambient.cursor-idle * { cursor: none !important; 
 .drawer h2 { font-size: 26px; font-weight: 700; line-height: 1.2; }
 .drawer h3 { margin: 24px 0 6px; font-size: 18px; font-weight: 700; }
 .drawer-note { color: var(--soft); }
+/* Up next */
+.q-list { margin: 0; padding: 0; list-style: none; }
+.q-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; column-gap: 16px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+.q-row .choice-art { grid-row: 1 / 3; }
+.q-row .choice-title, .q-row .choice-artist { grid-column: 2; }
+.q-remove { grid-area: 1 / 3 / 3 / 4; }
 .history { list-style: none; color: var(--soft); }
 .history:empty::before { content: "Nothing yet."; }
 .row { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); }
@@ -360,6 +368,7 @@ body.ambient.cursor-idle, body.ambient.cursor-idle * { cursor: none !important; 
   --ico-fill: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'/%3E%3C/svg%3E");
   --ico-help: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9.500 9.300a2.600 2.600 0 1 1 3.700 2.700c-.8.4-1.200.9-1.200 1.800M12 16.800v.1'/%3E%3C/svg%3E");
   --ico-out: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 4H5v16h5M15 8l4 4-4 4M19 12H9'/%3E%3C/svg%3E");
+  --ico-queue: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h10M4 18h7M17 12.500v7l5-3.500z'/%3E%3C/svg%3E");
   --ico-share: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V3.500M7.500 7.500 12 3l4.500 4.500M5 12v8h14v-8'/%3E%3C/svg%3E");
   --ico-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
   --ico-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
@@ -392,6 +401,7 @@ body.ambient.cursor-idle, body.ambient.cursor-idle * { cursor: none !important; 
   .dock-artist { font-size: 19px; }
   .seek-row { margin-top: 8px; }
   .transport { gap: 2px; margin-top: 2px; }
+  .t-queue { display: none; } /* no room in the row: it is in the menu */
   .t-vol { display: grid; }
   .t-vol[aria-expanded="true"] { background: var(--wash); }
   .vol { display: none; position: absolute; left: 0; right: 0; bottom: 76px; height: 28px; margin: 0; background: var(--bg); }

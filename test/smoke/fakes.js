@@ -46,6 +46,7 @@
   // ---------------- fake Spotify Web Playback SDK (served in place of sdk.scdn.co)
   const CATALOG = (window.__catalog = {});
   let made = 0;
+  window.__queued = []; // Spotify's own queue
   window.__dead = []; // device ids that Spotify no longer knows
   let frameEl = null;
   let frame = 0; // the real SDK script makes one hidden frame; every Player of the page talks through it
@@ -75,6 +76,7 @@
     previousTrack() { this.calls.push('previousTrack'); this._set({ position: 0 }); return Promise.resolve(); }
     _move(dir) {
       if (!this.state) return;
+      if (dir === 'next' && window.__queued.length) { this._play(window.__queued.shift()); return; } // the queue goes first
       const t = this.state.track_window.current_track;
       this._set({ position: 0, track_window: Object.assign({}, this.state.track_window, { current_track: Object.assign({}, t, { uri: t.uri + ':' + dir }) }) });
     }
@@ -124,6 +126,18 @@
       if (window.__api401Once && !u.includes('/me/player?') && opts.method === 'PUT' && u.includes('/play')) {
         window.__api401Once = false;
         return Promise.resolve(new Response('{"error":"expired"}', { status: 401 }));
+      }
+      if (u.includes('/me/player/queue')) {
+        const p = window.__player;
+        const next = () => window.__queued.map((uri) => Object.assign({ uri }, CATALOG[uri]));
+        if (opts.method === 'POST') {
+          window.__queued.push(new URL(u).searchParams.get('uri'));
+          // The player hears of it a moment later.
+          setTimeout(() => { if (p.state) p._set({ track_window: Object.assign({}, p.state.track_window, { next_tracks: next() }) }); }, 200);
+          return Promise.resolve(new Response(null, { status: 204 }));
+        }
+        const rest = ['rest1', 'rest2'].map((n) => ({ uri: `spotify:track:${n}`, name: n, artists: [{ name: 'Album Artist' }], album: { images: [] } }));
+        return Promise.resolve(new Response(JSON.stringify({ queue: next().map((t) => ({ uri: t.uri, name: t.name, artists: [] })).concat(rest, rest) }), { status: 200 }));
       }
       if (u.includes('/me/player/play') && opts.body) {
         try {

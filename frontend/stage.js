@@ -684,12 +684,12 @@
     if (text !== undefined) n.textContent = text;
     return n;
   };
-  function option(o, i, asking) {
+  function option(o, i, asking, verb) {
     const by = (o.artists || []).join(', ');
     const b = el('button', 'choice');
     b.type = 'button';
     b.dataset.index = String(i);
-    b.setAttribute('aria-label', `Play ${o.name} by ${by} (option ${WORDS[i]})`);
+    b.setAttribute('aria-label', `${verb} ${o.name} by ${by} (option ${WORDS[i]})`);
     if (!asking) b.textContent = `${o.name}, ${by}`;
     else {
       const img = el('img', 'choice-art');
@@ -712,12 +712,12 @@
     if (!flag('didYouMean')) return;
     const asking = action === 'choose';
     const items = (Array.isArray(options) ? options : []).slice(0, WORDS.length).map((o, i) => ({ o, i }))
-      .filter((x) => x.o && (asking || (action === 'play' && x.i > 0)));
+      .filter((x) => x.o && (asking || (['play', 'queued'].includes(action) && x.i > 0)));
     if (!items.length) return;
     const box = $('choices');
     box.classList.toggle('others', !asking);
     if (!asking) box.append(el('span', 'others-label', 'Not it?'));
-    const buttons = items.map(({ o, i }) => option(o, i, asking));
+    const buttons = items.map(({ o, i }) => option(o, i, asking, action === 'queued' ? 'Queue' : 'Play'));
     box.append(...buttons);
     if (asking) {
       const none = el('button', 'choice-none', 'None of these');
@@ -842,6 +842,82 @@
     const close = $('diagClose');
     if (btn) btn.addEventListener('click', () => setDrawer(!$('diag').classList.contains('open')));
     if (close) close.addEventListener('click', () => setDrawer(false));
+  });
+
+  // ------------------------------------------------------------ "Up next" (the queue, queue.js)
+  feature('upNext', () => {
+    const panel = $('upNext');
+    const openers = [$('dockQueue'), $('queueBtn')];
+    let opener = null;
+    let asked = 0;
+    let song = null; // the song and shuffle state that "After that" was asked for
+    let timer = null;
+    const isOpen = () => panel.classList.contains('open');
+
+    function row(t) {
+      const li = el('li', 'q-row');
+      const img = el('img', 'choice-art');
+      img.alt = '';
+      if (t.art) img.src = t.art;
+      img.addEventListener('error', () => img.removeAttribute('src'));
+      li.append(img, el('span', 'choice-title', t.name || ''), el('span', 'choice-artist', (t.artists || []).join(', ')));
+      return li;
+    }
+    function drawQueue() {
+      const items = ctl().queueItems();
+      $('queueBtn').textContent = items.length ? `Up next (${items.length})` : 'Up next';
+      if (!isOpen()) return;
+      const list = $('queueList');
+      const focused = [...list.querySelectorAll('button')].indexOf(document.activeElement);
+      list.textContent = '';
+      items.forEach((t) => {
+        const li = row(t);
+        if (!t.sent) { // Spotify can't give back a song it already has
+          const x = el('button', 'icon-btn q-remove', `Remove ${t.name} from the queue`);
+          x.type = 'button';
+          x.title = 'Remove';
+          x.addEventListener('click', () => ctl().queueRemove(t.id));
+          li.append(x);
+        }
+        list.append(li);
+      });
+      if (focused >= 0) { const b = list.querySelectorAll('button'); (b[Math.min(focused, b.length - 1)] || $('upNextClose')).focus(); }
+      $('queueNote').textContent = items.length ? '' : 'Empty. Say \u201cIris, add Believer to the queue\u201d or \u201cIris, play Believer next\u201d.';
+    }
+    // Asked only while the panel is open: everybody shares one Spotify request limit.
+    async function drawAfter() {
+      const id = ++asked;
+      const tracks = await call('comingUp');
+      if (id !== asked) return;
+      $('afterPart').classList.toggle('hidden', !(tracks && tracks.length));
+      $('afterList').textContent = '';
+      (tracks || []).forEach((t) => $('afterList').append(row(t)));
+    }
+    function setUpNext(open) {
+      if (open) setDrawer(false);
+      panel.classList.toggle('open', open);
+      $('dockQueue').setAttribute('aria-expanded', String(open));
+      if (open) { drawQueue(); drawAfter(); $('upNextClose').focus({ preventScroll: true }); }
+      else if (panel.contains(document.activeElement) && opener) opener.focus({ preventScroll: true });
+    }
+    openers.forEach((b) => b.addEventListener('click', () => {
+      const was = isOpen();
+      setMenu(false);
+      opener = b === $('queueBtn') ? $('menuBtn') : b;
+      setUpNext(!was);
+    }));
+    $('upNextClose').addEventListener('click', () => setUpNext(false));
+    $('diagBtn').addEventListener('click', () => setUpNext(false));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) setUpNext(false); });
+    on('iris:queue', drawQueue);
+    on('akon:state', (st) => {
+      const t = st.track_window && st.track_window.current_track;
+      const key = `${t && t.uri} ${st.shuffle}`;
+      if (key === song) return;
+      song = key;
+      clearTimeout(timer);
+      if (isOpen()) timer = setTimeout(drawAfter, 1000); // Spotify's list needs a moment to follow
+    });
   });
 
   // Offered only where Chrome has it and it isn't installed yet.

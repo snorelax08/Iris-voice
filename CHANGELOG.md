@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — a queue (2026-12-27)
+
+Tested with a stand-in Spotify only; the real one is in `docs/MANUAL_CHECKS.md` "Queue".
+
+- "Add Kesariya to the queue", "queue Kesariya", "play Kesariya next" and "add this to the queue" no longer stop the music. In Hinglish: "Kesariya queue mein daal do", "iske baad Kesariya bajao". Before, "queue Kesariya" played it at once.
+- "Up next" shows the queue and what follows it, and a cross takes a song out. It is a button beside the player, and on phones an entry in the menu.
+- Iris keeps the order itself (`frontend/queue.js`), because Spotify's queue has no "put this first" and no "remove". A song goes to Spotify 20 seconds before the current one ends, or on "next". From then on it can't be removed.
+- "No, not that one" after queueing takes the song out or tries the next match. The song playing stays.
+- Limits: single songs only, no artists or playlists. Reloading the page empties the list.
+- New `test/queue.test.js` in `npm test`, and `npm run smoke -- queue`.
+
 ## Unreleased — "play my decd playlist" searched for songs (2026-12-27)
 
 From a real laptop log: on-device recognition heard "play my decd playlist", the online Hindi one "play may di e si di plelist". Only the online words were used, so Iris searched for a song, and once played "Decade". Tested with a stand-in Spotify only; the real one is in `docs/MANUAL_CHECKS.md` "Your own playlists".

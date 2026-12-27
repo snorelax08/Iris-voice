@@ -54,6 +54,15 @@ const SpotifyController = (() => {
   let lastSong = null;       // { uri, asked, context, position, duration, playing } from the newest player state
   let lost = null;           // lastSong when the player was replaced, until something plays
   let queue = null;          // the uris of the latest discovery queue
+  // The songs waiting their turn (queue.js).
+  const waiting = IrisQueue.create({
+    send: sendToQueue,
+    lined: async (uri) => {
+      const list = await spotifyQueue();
+      return list && list.some((t) => t.uri === uri);
+    },
+    changed: () => { try { window.dispatchEvent(new CustomEvent('iris:queue')); } catch (e) { /* ignore */ } }
+  });
   const AWAY_MS = 20000;     // page hidden for this long: Spotify may have dropped the player
   let accessToken = null;
   let onStateChangeCallback = null;
@@ -198,6 +207,7 @@ const SpotifyController = (() => {
           freshPending = false;
         }
         history = IrisContext.remember(history, t, fresh);
+        waiting.onSong({ ...lastSong }, document.hidden);
       }
       if (state && onStateChangeCallback) onStateChangeCallback(state);
     });
@@ -414,6 +424,7 @@ const SpotifyController = (() => {
       lastSong.position = lastSong.duration ? Math.min(at, Math.max(0, lastSong.duration - 1000)) : at;
     }
     tickAt = now;
+    if (lastSong) waiting.progress(lastSong.position, document.hidden);
   }, 5000);
 
   // The song from before the player was replaced: a new player has nothing to resume.
@@ -655,7 +666,71 @@ const SpotifyController = (() => {
   // (see transferPlaybackHere above), the call could silently no-op or
   // land on the wrong device. player.nextTrack() talks directly to THIS
   // SDK instance, so it can't be misrouted to another device.
+  let skipping = null;
   async function nextTrack() {
+    if (!waiting.size() && !skipping) return skip();
+    // One at a time: two quick skips must pass two waiting songs, not the same one twice.
+    const mine = wanted;
+    const turn = (skipping || Promise.resolve()).then(() => skipToWaiting(mine));
+    const held = skipping = turn.catch(() => {}).then(() => { if (skipping === held) skipping = null; });
+    return turn;
+  }
+
+  async function skipToWaiting(mine) {
+    const uri = (await waiting.handOver()) && waiting.sent() ? waiting.sent().uri : null;
+    // Spotify doesn't promise that calls take effect in order, so look before skipping.
+    if (uri && !(await until(() => nextInPlayer(uri), 2000))) log('The player does not show the queued song yet — skipping anyway', 'warn');
+    if (mine !== wanted) return null; // a pause or another play came meanwhile
+    const ok = await skip();
+    if (uri && ok) await until(() => !waiting.sent() || waiting.sent().uri !== uri, 1500);
+    return ok;
+  }
+
+  async function until(check, ms) {
+    for (const end = Date.now() + ms; ; await sleep(100)) {
+      if (await check()) return true;
+      if (Date.now() > end) return false;
+    }
+  }
+
+  async function nextInPlayer(uri) {
+    const now = await readState();
+    const next = now && now.state && now.state.track_window.next_tracks;
+    return (next || []).some((t) => t.uri === uri || (t.linked_from && t.linked_from.uri === uri));
+  }
+
+  // -> true when Spotify took it. No retry: a request that did arrive would queue the song twice.
+  async function sendToQueue(uri) {
+    await ensureActiveDevice();
+    if (!deviceId) return false;
+    const res = await apiRequest(`https://api.spotify.com/v1/me/player/queue?uri=${encodeURIComponent(uri)}&device_id=${deviceId}`, { method: 'POST' }, 0);
+    log(res.ok ? `Queued on Spotify: ${uri}` : `Spotify did not queue ${uri} (status ${res.status})`, res.ok ? 'info' : 'warn');
+    return res.ok;
+  }
+
+  // What Spotify itself will play next. -> its tracks, or null when it didn't say
+  async function spotifyQueue() {
+    try {
+      const res = await apiRequest('https://api.spotify.com/v1/me/player/queue', {}, 0);
+      const { queue: list } = res.ok ? await res.json() : {};
+      return Array.isArray(list) ? list.filter(Boolean) : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  // For the "Up next" list: what follows the waiting songs. -> tracks, or null when Spotify didn't say
+  async function comingUp() {
+    if (!lastSong || lost) return [];
+    const list = await spotifyQueue();
+    const first = waiting.sent();
+    return list && IrisQueue.after(list, first && first.uri, lastSong.uri).map((t) => {
+      const images = ((t.album && t.album.images) || []).slice().sort((a, b) => (a.width || 0) - (b.width || 0));
+      return { uri: t.uri, name: t.name, artists: (t.artists || []).map((a) => a.name), art: (images[0] || {}).url || null };
+    });
+  }
+
+  async function skip() {
     log('Next track requested');
     if (player) {
       try {
@@ -895,6 +970,10 @@ const SpotifyController = (() => {
     getDeviceId,
     activate,
     isStranded: () => stranded,
+    queueAdd: waiting.add,
+    queueRemove: waiting.remove,
+    queueItems: waiting.items,
+    comingUp,
     setShuffle,
     setRepeat,
     control,

@@ -244,3 +244,17 @@ Needs a phone with Instagram and WhatsApp, on the hosted Iris (sharing needs htt
 | 1 | Say "Iris, play my decd playlist", three times. | Your playlist plays each time. The log shows `"intent":"PLAY_PLAYLIST"` and `Collection (playlist) -> play`. |
 | 2 | Say "Iris, play my ... playlist" with another of your playlists. | That one plays. |
 | 3 | Say "Iris, play Decade". | A song plays, not your playlist. |
+
+## Queue (2026-12-27)
+
+Needs Spotify Premium. Play a song first, with more songs after it (an album or a playlist).
+
+| # | Do this | Pass when |
+|---|---|---|
+| 1 | Say "Iris, add Believer to the queue". | The music goes on, and Iris says "Added Believer to the queue." |
+| 2 | Say "Iris, play Kesariya next", then open "Up next". | Kesariya is first, Believer second, and the rest of the album under "After that". |
+| 3 | Say "Iris, next", twice. | Kesariya plays, then Believer, then the album goes on. |
+| 4 | Say "Iris, add this to the queue", and remove it with the cross. | It is gone, and it doesn't play. |
+| 5 | Queue a song and let the current one end by itself. | The queued song follows. Debug info shows "Queued on Spotify" about 20 seconds before the end. |
+| 6 | The same with the tab in the background, or the phone locked. | The queued song follows. |
+| 7 | "Iris, Kesariya queue mein daal do", "Iris, iske baad Believer bajao". | Both are in the list. |

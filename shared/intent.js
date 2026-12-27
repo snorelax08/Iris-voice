@@ -26,6 +26,10 @@
  *   SET_VOLUME, INCREASE_VOLUME, DECREASE_VOLUME, MUTE, UNMUTE,
  *   SELECT_OPTION, REJECT, UNKNOWN
  *
+ * QUEUE: a song request that must not start now ("add Kesariya to the queue", "play this
+ * next") is the same `play_song` intent with `queue: 'add' | 'next'` on it. `query` is only
+ * the song. "Add option two to the queue" is a `select_option` with `queue`.
+ *
  * DESIGN RULES
  *  - Never turn a structured command into a song search by accident ("volume max").
  *  - A play verb always wins ("play Volume Maxx" is a song).
@@ -232,6 +236,59 @@
 
   const PLAY_PREFIX =
     /^(?:play|put on|start playing|throw on|queue up|queue|i want to hear|i wanna hear|i want to listen to|i wanna listen to|let me hear|lets hear|lets listen to|play me|give me|i want|i need|mujhe|muje|mujhko|chahiye|bajao|chalao|lagao|sunao)\s+(.+)$/;
+
+  // ---- the queue
+  // "Queue" is one sound, so recognizers also write "q", "cue", "kyu". In Hindi "kyu" means "why":
+  // the other spellings count only inside "... to the queue" and "... queue mein daal do".
+  const Q = '(?:(?:play|playback|song|songs) )?(?:queue|queues|q|cue|que|kyu|kyoo|kyun?|up next)';
+  const ADD = '(?:add|ad|aid|aed|ed|at|and|had|put|stick|throw|insert)';
+  const THE = '(?:the|d|da|di|my|your|this) ';
+  const HI_PUT = '(?:(?:add|ad|aid|ed|daal|dal|daalo|dalo|laga|lagao|lga|rakh|rakho|jod|jodo|put|play|chala|baja|bhi) ?)+' +
+    '(?:kar|karo|kr|kro|kardo|krdo|kar do|do|de|dena|dijiye|lo|diya)?(?: do| dijiye)?';
+  const HI_PLAY = '(?:bajao|bajana|baja do|bajado|chalao|chalana|chala do|chalado|lagao|lagana|laga do|lagado|sunao|suna do|play karo|play kar do|play karna|play)';
+  const QUEUE_ADD = [
+    new RegExp('^(?:' + ADD + ' )?(.+?) (?:to|tu|too|two|in|into|on|onto) ' + THE + Q + '(?: up)?$'),
+    new RegExp('^' + ADD + ' (.+?) (?:to|tu|too|two|in|into|on|onto) ' + Q + '$'),
+    new RegExp('^' + ADD + '()(?: (?:to|tu|in|into))? (?:' + THE + ')?' + Q + '$'),
+    /^(?:queue|cue) up (.+)$/,
+    /^queue (this|it|that|this song|that song) up$/,
+    new RegExp('^(.+?)(?: ko)? ' + Q + ' (?:me|mein|men|main|mai|may|pe|par)(?: ' + HI_PUT + ')$'),
+    new RegExp('^queue (?:me|mein|men|main) (.+?)(?: ko)? ' + HI_PUT + '$'),
+    /^(.+?)(?: ko)? queue (?:me|mein|men)$/,
+    /^(.+?)(?: ko)? queue (?:karo|kar do|kardo|kar dena)$/,
+    /^queue (.+)$/
+  ];
+  const QUEUE_FRONT = new RegExp('^(?:' + ADD + ' )?(.+?) (?:to|at|on|in) (?:the )?(?:front|top|start|beginning) of ' + THE + Q + '$');
+  // These have no "queue" in them, so a title must not fit: "Thank U, Next", "Who's Next".
+  const PLAY_NEXT = [
+    /^(?:play|put|add) (?!(?:up|the|thank (?:u|you)|whats|what is|whos|who is|youre|you are|my|one|song|songs|track|gaana|me|some|(?:something|anything|another)(?: else| one| song)?|and|go|skip) next$)(.+?) (?:up )?next$/,
+    /^(?:play|put|add) (.+?) (?:right )?after (?:this|this one|this song|the current song)$/,
+    /^next (?:play|bajao|chalao|lagao) (.+)$/,
+    new RegExp('^(?:is|iss|isi|ise|iske|isake|is gaane ke|iss gaane ke|is gane ke|is song ke) (?:baad|bad|badh)(?: (?:me|mein|men))? (.+?) ' + HI_PLAY + '$'),
+    new RegExp('^(.+?) (?:is|iss|iske|isake|is gaane ke|is song ke) (?:baad|bad)(?: (?:me|mein|men))? ' + HI_PLAY + '$'),
+    new RegExp('^(?:agla|agle|next) (?:gaana|gana|song|track) (.+?) ' + HI_PLAY + '$')
+  ];
+  // -> { song, queue: 'add' | 'next' } or null. song '' = the one playing.
+  function queueRequest(t) {
+    const front = t.match(QUEUE_FRONT);
+    if (front) return { song: front[1], queue: 'next' };
+    if (/^play\s/.test(t) && !new RegExp(' (?:in|to|on) ' + THE + 'queue$').test(t)) {
+      // "play Q", "play Cue the Rain": titles.
+    } else {
+      for (const p of QUEUE_ADD) {
+        const m = t.match(p);
+        if (!m) continue;
+        const song = m[1].replace(/^play /, '');
+        const next = song.match(/^(.+) next$/); // "add kesariya next in the queue"
+        return next ? { song: next[1], queue: 'next' } : { song: song, queue: 'add' };
+      }
+    }
+    for (const p of PLAY_NEXT) {
+      const m = t.match(p);
+      if (m) return { song: m[1], queue: 'next' };
+    }
+    return null;
+  }
 
   // Phase 1: Hindi verbs left at the end after a leading prefix ("mujhe X sunna hai").
   const REST_TRAIL = /\s+(?:sunna hai|sunni hai|sunna|sunao|suna do|chahiye|bajao|chalao|lagao|laga do|chala do|play karo|play kar do|play kar)$/;
@@ -668,6 +725,13 @@
     const t = stripPoliteness(norm(text)).replace(/^place a beat\b/, 'play upbeat');
     if (!t) return out({ type: 'unknown' });
 
+    // 0. The queue. First, because "add another sad song to the queue" would otherwise replace
+    //    the music. "Shuffle the queue" and "agla gaana zara chalao" stay the commands they are.
+    if (!control(t) && !control(commandCore(canonSpell(t)))) {
+      const q = queueRequest(t);
+      if (q) return queued(q);
+    }
+
     // 1. Option selection ("option two", "dusra wala").
     const sel = t.match(SELECT);
     if (sel) {
@@ -853,6 +917,21 @@
     }
 
     return trackResult(t, true);
+  }
+
+  // What to queue is read the same way as what to play.
+  function queued(q) {
+    // "the song Kesariya", "ye wala gaana", "track Believer"
+    const song = q.song.replace(/^(?:the |ye |yeh )?(?:song|track|gaana|gana) (?=\S)(?!that |which |jo |by |from |with |where )/, '').replace(/ ko$/, '').trim();
+    if (!song || /^(?:it|this|dis|ye|yeh|isko|ise|isse|is|(?:the |this |dis |ye |yeh |is |iss |current )+(?:one|wala|song|track|gaana|gana|gaane|gane)(?: wala)?)$/.test(song)) {
+      return out({ type: 'play_song', intent: 'PLAY_CONTEXT', query: 'this song', implicit: false, references: ['currentTrack'], queue: q.queue, confidence: 0.9 });
+    }
+    const option = extractIntent(song);
+    if (option.type === 'select_option') return Object.assign(option, { queue: q.queue });
+    const read = extractIntent('play ' + song);
+    // "queue Pause", "queue Kesariya song": a title, not a command or a singer.
+    const title = !['play_song', 'clarify'].includes(read.type) || (read.entities && read.entities.orTitle);
+    return Object.assign(title ? trackResult(song, false) : read, { queue: q.queue });
   }
 
   function discoveryResult(text, pref, opts) {
