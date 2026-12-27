@@ -75,7 +75,7 @@
       case 'SEARCH_PLAYLIST': {
         const title = ent.title || intent.query;
         if (!title || title === 'playlist') return { do: 'none' };
-        return { do: 'collection', request: { kind: 'playlist', title, owner: ent.owner || '' } };
+        return { do: 'collection', request: Object.assign({ kind: 'playlist', title, owner: ent.owner || '' }, ent.titles ? { titles: ent.titles } : {}) };
       }
 
       case 'PLAY_CONTEXT':
@@ -207,6 +207,21 @@
     return type ? Object.assign({}, command || { intent: 'PAUSE', confidence: 0.8 }, { type, misheard: intent.query }) : intent;
   }
 
+  // "Play my decd playlist" (real log, 2026-12-27): on-device heard it right, the online Hindi
+  // recognizer wrote "di e si di", and only its words were used. A playlist's own name can be
+  // anything, so every hearing's title goes along. One hearing of "my ... playlist" is enough to
+  // turn a song search into it: song titles aren't misheard as that.
+  function playlistHearings(intent, others) {
+    const isPlaylist = (i) => i.intent === 'PLAY_PLAYLIST' && i.entities && i.entities.title;
+    const lists = (others || []).filter(isPlaylist);
+    const mine = lists.find((i) => i.entities.owner === 'me');
+    const base = isPlaylist(intent) ? intent : intent.intent === 'PLAY_TRACK' ? mine : null;
+    if (!base || !lists.length) return intent;
+    const titles = [...new Set(lists.map((i) => i.entities.title))].filter((t) => t !== base.entities.title);
+    const owner = base.entities.owner || (mine ? 'me' : '');
+    return Object.assign({}, base, { entities: Object.assign({}, base.entities, { owner, titles }) });
+  }
+
   // ---- Going back across Iris's own plays ----
   // Each Iris play starts a NEW Spotify context (the song's album, an artist, a
   // playlist), and Spotify's "previous" only moves inside the current context. So after
@@ -235,5 +250,5 @@
     return cur.uri === nowUri ? history[history.length - 2] : null;
   }
 
-  return { trackFromState, plan, answer, misheard, AWAIT_MS, remember, backTarget, HISTORY_MAX };
+  return { trackFromState, plan, answer, misheard, playlistHearings, AWAIT_MS, remember, backTarget, HISTORY_MAX };
 });

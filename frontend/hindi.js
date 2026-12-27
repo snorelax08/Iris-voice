@@ -14,7 +14,10 @@ const IrisHindi = (() => {
     'प्रीवियस': 'previous', 'रिज्यूम': 'resume', 'रीस्टार्ट': 'restart', 'म्यूट': 'mute', 'अनम्यूट': 'unmute',
     'वॉल्यूम': 'volume', 'अप': 'up', 'डाउन': 'down', 'सॉन्ग': 'song', 'सॉन्ग्स': 'songs', 'म्यूजिक': 'music',
     'बाय': 'by', 'गाने': 'gaane', 'अगला': 'agla', 'अगले': 'agle', 'पिछला': 'pichla', 'पिछले': 'pichle',
-    'आवाज': 'awaaz', 'अपना': 'apna', 'अपनी': 'apni', 'सिंह': 'singh'
+    'आवाज': 'awaaz', 'अपना': 'apna', 'अपनी': 'apni', 'सिंह': 'singh',
+    // "Play my decd playlist" came out as "play may ... plelist" and went to the song search
+    // (real log, 2026-12-27). Not "माई", which is in song titles ("Mayi Ri").
+    'माय': 'my', 'प्लेलिस्ट': 'playlist'
   };
   // Words it wrote for "Iris". voice.js takes "rs" as "Iris" only with a clear command after it.
   ['आरएस', 'आईएस', 'वायरस', 'पाइरेट्स', 'एरीज'].forEach((w) => { WORDS[w] = 'rs'; });
@@ -61,7 +64,8 @@ const IrisHindi = (() => {
     const t = String(text || '').normalize('NFC').trim();
     const pause = LONE_PAUSE.exec(t);
     if (pause) return pause[1] ? `${word(pause[1].trim())} pause` : 'pause';
-    return t.replace(/[\u0900-\u0963\u0966-\u097f]+/g, word).replace(/[।॥]/g, ' ').trim();
+    return t.replace(/[\u0900-\u0963\u0966-\u097f]+/g, word).replace(/[।॥]/g, ' ')
+      .replace(/\b(play|ple) list\b/g, 'playlist').trim();
   }
 
   return { toLatin };

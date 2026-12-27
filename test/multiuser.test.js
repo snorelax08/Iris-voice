@@ -58,7 +58,10 @@ axios.get = async (url, opts) => {
     return { data: { id: `spotify-${who}`, display_name: who } };
   }
   if (url.endsWith('/me/playlists')) {
-    return { data: { items: [{ id: who, uri: `spotify:playlist:${who}`, name: 'Workout', owner: { id: `spotify-${who}`, display_name: who }, images: [] }] } };
+    // "Decd" is on the second page, as an older playlist is on a real account.
+    const second = opts.params.offset === 50;
+    const id = second ? `${who}-decd` : who;
+    return { data: { next: second ? null : 'more', items: [{ id, uri: `spotify:playlist:${id}`, name: second ? 'Decd' : 'Workout', owner: { id: `spotify-${who}`, display_name: who }, images: [] }] } };
   }
   if (url.endsWith('/v1/search')) {
     searches.push(who);
@@ -114,6 +117,9 @@ const check = (ok, label) => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'F
   check(tokens.every((t, i) => t.json.access_token.startsWith(`${names[i]}.`)), 'each gets their own Spotify token');
   const lists = await Promise.all(people.map((b) => b.go('/api/collection', { kind: 'playlist', query: 'workout', title: 'workout', owner: 'me' })));
   check(lists.every((l, i) => l.json.context && l.json.context.uri === `spotify:playlist:${names[i]}`), '"my workout playlist" is each person\'s own');
+  // The names as both recognizers wrote them (real log, 2026-12-27), through the real route.
+  const older = await people[0].go('/api/collection', { kind: 'playlist', title: 'di e si di', titles: ['decd'], owner: 'me' });
+  check(older.json.context && older.json.context.uri === `spotify:playlist:${names[0]}-decd`, 'a playlist past the first 50, by another hearing\'s name');
   await Promise.all(people.map((b, i) => b.go('/auth/device', { device_id: `device-${names[i]}` })));
   const debug = await Promise.all(people.map((b) => b.go('/auth/debug')));
   check(debug.every((d, i) => d.json.last_known_device_id === `device-${names[i]}`), 'each keeps their own player');

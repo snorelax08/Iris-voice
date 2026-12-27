@@ -181,6 +181,24 @@ for (const [said, alts, want] of [
   console.log(`${got === want ? 'PASS' : 'FAIL'}  misheard: "${said}" [${alts.join(', ')}] -> ${got}`);
 }
 
+// Real log 2026-12-27: the user's playlist "decd". First what the online recognizer wrote, then
+// the other hearings, on-device first.
+for (const [said, alts, want] of [
+  ['play may di e si di plelist', ['play my decd playlist'], { kind: 'playlist', title: 'decd', owner: 'me', titles: '' }],
+  ['play may diked plelist', ['play my decade playlist', 'play may dekar plelist'], { kind: 'playlist', title: 'decade', owner: 'me', titles: '' }],
+  ['play my di e si di playlist', ['play my decd playlist', 'play my dik playlist'], { kind: 'playlist', title: 'di e si di', owner: 'me', titles: 'decd,dik' }],
+  ['play decd playlist', ['play my decd playlist'], { kind: 'playlist', title: 'decd', owner: 'me', titles: '' }],
+  ['play my workout playlist', [], { kind: 'playlist', title: 'workout', owner: 'me' }],
+  ['play kesariya', ['play chill playlist'], null], // without "my" the song search stays
+  ['next', ['play my decd playlist'], null]
+]) {
+  const p = C.plan(C.playlistHearings(extractIntent(said), alts.map(extractIntent)), EMPTY);
+  const got = p.request;
+  const ok = want ? !!got && Object.keys(want).every((k) => String(got[k]) === want[k]) : p.do === 'none';
+  if (!ok) fails++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  hearings: "${said}" [${alts.join(', ')}] -> ${JSON.stringify(got || p.do)}`);
+}
+
 const rate = datasetOk / dataset;
 console.log(`\nDataset context + clarify rows resolved with fixtures: ${datasetOk}/${dataset} (${Math.round(rate * 100)}%; Phase 4 exit needs 85%)`);
 if (rate < 0.85) fails++;

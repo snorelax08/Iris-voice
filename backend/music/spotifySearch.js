@@ -124,16 +124,22 @@ async function searchSpotify(
 }
 
 // Phase 2: the signed-in user's own playlists (needs the playlist-read-private scope
-// for private ones). One page of 50 is enough to match a spoken name.
+// for private ones). Spotify sends 50 at a time; older playlists are on the later pages.
+const MY_PLAYLIST_PAGES = 4;
 async function getMyPlaylists(getToken) {
   const token = await getToken();
   try {
-    const res = await axios.get('https://api.spotify.com/v1/me/playlists', {
-      params: { limit: 50 },
-      headers: { Authorization: `Bearer ${token}` },
-      timeout: 4000
-    });
-    return ((res.data && res.data.items) || []).filter(Boolean);
+    const mine = [];
+    for (let page = 0; page < MY_PLAYLIST_PAGES; page++) {
+      const res = await axios.get('https://api.spotify.com/v1/me/playlists', {
+        params: { limit: 50, offset: page * 50 },
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 4000
+      });
+      mine.push(...((res.data && res.data.items) || []).filter(Boolean));
+      if (!res.data || !res.data.next) break;
+    }
+    return mine;
   } catch (err) {
     const status = err.response && err.response.status;
     const error = new Error(`spotify_playlists_failed:${status || err.code || err.message}`);

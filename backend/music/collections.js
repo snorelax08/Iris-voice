@@ -159,21 +159,42 @@ async function resolveAlbum(req, deps) {
   return decide('album', items.map((item, i) => ({ item, score: scoreAlbum(title, artist, item, i) })), 'album');
 }
 
+// Playlist names can be made up ("decd"), and speech recognition writes a real word that sounds
+// the same ("decade", "diked": real log, 2026-12-27). Same consonants in the same order is a
+// match, but only among the user's own few playlists, and an exact title still scores higher.
+const OWN_SOUND_SCORE = 0.85;
+const bones = (text) => phoneticTokens(text).join('').replace(/[aeiouyh]/g, '').replace(/(.)\1+/g, '$1');
+function soundsSame(title, name) {
+  const b = bones(title);
+  return b.length >= 3 && b === bones(cleanName(name));
+}
+
+function scoreOwnPlaylist(titles, item, i) {
+  return Math.max(...titles.map((t) => Math.max(scorePlaylist(t, item, i), soundsSame(t, item.name) ? OWN_SOUND_SCORE : 0)));
+}
+
 async function resolvePlaylist(req, deps) {
-  const title = req.title || req.query || '';
+  // `titles` are the other hearings' versions of the name.
+  const titles = [...new Set([req.title || req.query || '', ...(req.titles || [])])];
   if (req.owner === 'me' && deps.myPlaylists) {
     const mine = await deps.myPlaylists();
-    const scored = mine.map((item, i) => ({ item, score: scorePlaylist(title, item, i) }));
+    const scored = mine.map((item, i) => ({ item, score: scoreOwnPlaylist(titles, item, i) }));
     const r = decide('playlist', scored, 'playlist');
     if (r.action === 'play') return r;
     // Not one of the user's own: fall through to a public playlist search.
   }
-  const items = await deps.search(title, 'playlist');
-  return decide('playlist', items.map((item, i) => ({ item, score: scorePlaylist(title, item, i) })), 'playlist');
+  let first = null;
+  for (const title of titles) {
+    const items = await deps.search(title, 'playlist');
+    const r = decide('playlist', items.map((item, i) => ({ item, score: scorePlaylist(title, item, i) })), 'playlist');
+    if (r.action === 'play') return r;
+    if (!first || (first.action === 'not_found' && r.action === 'choose')) first = r;
+  }
+  return first;
 }
 
 /**
- * resolveCollection({ kind, query, title?, artist?, owner? }, deps) -> {
+ * resolveCollection({ kind, query, title?, titles?, artist?, owner? }, deps) -> {
  *   action: 'play' | 'choose' | 'not_found', context?, options, confidence, message
  * }
  */
