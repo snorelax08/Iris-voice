@@ -43,9 +43,17 @@ function sameTitle(a, b) {
   return titleSimilarity(x, y) >= 0.75;
 }
 
+// Whole words, so "Sia" is not "Asia"; long names also without spaces ("A.R. Rahman", "AR Rahman").
+// normalize() leaves nothing of a Japanese or Punjabi name: those are compared as written.
+const nameOf = (s) => normalize(s) || String(s || '').normalize('NFKC').toLowerCase().trim();
 function sameArtist(row, artists) {
-  const theirs = normalize(row.artistName).replace(/ /g, '');
-  return artists.some((a) => { const ours = normalize(a).replace(/ /g, ''); return !!ours && !!theirs && (theirs.includes(ours) || ours.includes(theirs)); });
+  const theirs = nameOf(row.artistName);
+  return !!theirs && artists.map(nameOf).some((ours) => {
+    if (!ours) return false;
+    if (` ${theirs} `.includes(` ${ours} `) || ` ${ours} `.includes(` ${theirs} `)) return true;
+    const [short, long] = [ours, theirs].map((n) => n.replace(/ /g, '')).sort((a, b) => a.length - b.length);
+    return short === long || (short.length >= 5 && long.includes(short));
+  });
 }
 
 // Hindi and Punjabi songs often have both spellings; people who use Iris write them in Latin letters.
@@ -94,6 +102,8 @@ async function findLyrics({ title, artists, seconds }, deps = {}) {
     }
   } catch (err) {
     if (err.response && err.response.status === 429) waitUntil = Date.now() + (Number(err.response.headers['retry-after']) || 60) * 1000;
+    const words = pickPlain(all); // an earlier search did find something; not cached, the next play asks again
+    if (words) return words;
     throw err;
   }
   found = found || pickPlain(all);

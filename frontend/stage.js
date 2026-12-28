@@ -570,7 +570,7 @@
     S.playing = !!track && !st.paused;
     const sameSong = key === S.trackKey;
     $('dockTitle').textContent = track ? track.name : 'Nothing playing';
-    if (Lyrics) Lyrics.setSong(track ? { key, title: track.name, artists: (track.artists || []).map((a) => a.name), seconds: (Number(st.duration) || 0) / 1000 } : null);
+    if (Lyrics) Lyrics.setSong(track ? { key, title: track.name, artists: (track.artists || []).map((a) => a.name), seconds: (Number(st.duration) || Number(track.duration_ms) || 0) / 1000 } : null);
     if (key !== S.trackKey) {
       S.trackKey = key;
       if (track) changeSong(track, largestImage(track.album && track.album.images));

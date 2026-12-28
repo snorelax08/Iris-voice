@@ -64,6 +64,15 @@ module.exports = async function lyrics(browser, h) {
     await at(p, 33.5);
     await sleep(700);
     check(Math.abs((await p.$eval('#lyrics', (e) => e.scrollTop)) - far) < 3, `${T} scrolling yourself holds the page for a moment`);
+    check(await waitFor(async () => Math.abs((await p.$eval('#lyrics', (e) => e.scrollTop)) - far) > 20, 5000), `${T} ... and then it returns to the line being sung`);
+    const widths = () => p.$$eval('.lyrics ol > li', (l) => l.map((x) => x.style.fontStretch).join());
+    const w = await widths();
+    await p.setViewportSize({ width: vp.width, height: vp.height - 20 });
+    await sleep(300);
+    await p.setViewportSize({ width: vp.width, height: vp.height });
+    await sleep(300);
+    const w2 = await widths();
+    check(w2 === w, `${T} the lines keep their width when the window changes and comes back${w2 === w ? '' : ` (${w} / ${w2})`}`);
 
     await say(p, 'iris', { final: false });
     check(await waitFor(async () => !(await singing(p))), `${T} your words take their place while you talk`);
@@ -74,6 +83,9 @@ module.exports = async function lyrics(browser, h) {
     check(await waitFor(async () => /Believer/.test(await text(p, '#big'))), `${T} ... and shows its name`);
     await play(p, 'spotify:track:strongerk');
     check(await waitFor(async () => /didn.t load/.test(await p.$eval('body', (e) => e.innerText))), `${T} a failure says what to do`);
+    const tries = state.lyrics.length;
+    await say(p, 'iris show lyrics');
+    check(await waitFor(() => state.lyrics.length === tries + 1), `${T} "show lyrics" again tries again`);
     await play(p, 'spotify:track:kyon');
     await sleep(100);
     check(!(await singing(p)), `${T} a new song shows its name first`);

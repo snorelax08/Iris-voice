@@ -3,7 +3,8 @@
 ## Live lyrics (2026-12-28)
 
 - [x] Lyrics that follow the song, with the eye reading along; "show lyrics" and "lyrics dikhao" (code + offline tests)
-- [ ] `docs/MANUAL_CHECKS.md` "Live lyrics" on the real account and a phone
+- [x] First check on the laptop with the real Spotify (user, 2026-12-28)
+- [ ] The code review fixes, and `docs/MANUAL_CHECKS.md` "Live lyrics" on a phone
 
 ## Queue (2026-12-27)
 

@@ -5,6 +5,7 @@ const { findLyrics, parseLrc, enabled } = require('../backend/music/livelyrics')
 const { extractIntent } = require('../shared/intent');
 global.window = {};
 require('../frontend/lyrics');
+require('../frontend/hindi');
 const { withGaps, lineAt } = global.window.IrisLyrics;
 
 let fails = 0;
@@ -15,9 +16,12 @@ const same = (a, b, label) => check(JSON.stringify(a) === JSON.stringify(b), `${
 for (const [said, type] of [
   ['show lyrics', 'lyrics_on'], ['show me the lyrics', 'lyrics_on'], ['lyrics dikhao', 'lyrics_on'], ['turn on the lyrics', 'lyrics_on'],
   ['hide lyrics', 'lyrics_off'], ['lyrics band karo', 'lyrics_off'], ['lyrics hata do', 'lyrics_off'], ['turn off the lyrics', 'lyrics_off'],
+  ['hide the song lyrics', 'lyrics_off'], ['turn off song lyrics', 'lyrics_off'], ['hide lyrics of this song', 'lyrics_off'], ['lyrics bandh karo', 'lyrics_off'], ['lyrics mat dikhao', 'lyrics_off'],
+  ["show this song's lyrics", 'lyrics_on'], ['iska lyrics dikhao', 'lyrics_on'],
+  ['लिरिक्स दिखाओ', 'lyrics_on'], ['शो लिरिक्स', 'lyrics_on'], ['लिरिक्स बंद करो', 'lyrics_off'], ['हाइड लिरिक्स', 'lyrics_off'],
   ['play the song with the lyrics hello from the other side', 'play_song'], ['bol do na zara', 'play_song'], ['show me love', 'play_song']
 ]) {
-  const r = extractIntent(said);
+  const r = extractIntent(global.window.IrisHindi.toLatin(said)); // as the online recognizer's words go
   check(r.type === type, `"${said}" -> ${type}${r.type === type ? '' : `, got ${r.type}`}`);
 }
 
@@ -63,6 +67,18 @@ const ask = (rows, o = {}) => {
   k = id();
   ({ r, seen } = await ask((p) => (p.track_name === 'Made Up Song' ? [row({ duration: k.seconds })] : []), { ...k, title: 'Made Up Song (From "Some Film")' }));
   check(r && r.timed && seen.length === 2, 'a film name in the title is left out on the second try');
+
+  k = id();
+  ({ r } = await ask([row({ duration: k.seconds, artistName: '米津玄師' })], { ...k, artists: ['米津玄師'] }));
+  check(r && r.timed, 'an artist in Japanese letters is found');
+  for (const [ours, theirs, ok] of [['V', 'Various Vibes', false], ['Sia', 'Asia', false], ['A.R. Rahman', 'AR Rahman', true], ['Pritam', 'Pritam & Arijit Singh', true]]) {
+    k = id();
+    ({ r } = await ask([row({ duration: k.seconds, artistName: theirs })], { ...k, artists: [ours] }));
+    check(!!r === ok, `"${ours}" and "${theirs}" are ${ok ? '' : 'not '}the same artist`);
+  }
+  k = id();
+  ({ r } = await ask((p) => { if (p.track_name === 'Made Up Song') throw new Error('timeout'); return [row({ duration: k.seconds + 40, trackName: 'Made Up Song - Live' })]; }, { ...k, title: 'Made Up Song - Live' }));
+  check(r && !r.timed, 'words that were found stay when a later search fails');
 
   const limited = Object.assign(new Error('429'), { response: { status: 429, headers: { 'retry-after': '5' } } });
   await ask(() => { throw limited; }, id()).catch(() => {});

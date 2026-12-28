@@ -303,6 +303,7 @@ body.singing .said, body.singing .big, body.singing .suffix, body.singing .match
 .lyrics button, .l-gap::before { opacity: 0.5; transform: scale(0.62); transform-origin: 0 50%; transition: transform 0.5s var(--ease), opacity 0.4s; }
 .lyrics button:hover, .lyrics button:focus-visible { opacity: 0.85; }
 .lyrics .now button, .lyrics .now.l-gap::before { opacity: 1; transform: none; animation: lids 0.42s var(--ease); }
+.lyrics.measuring li { font-stretch: 100% !important; } /* not the width of the last time */
 .lyrics.measuring button { width: max-content; white-space: nowrap; }
 .lyrics :focus-visible { outline-offset: -2px; }
 .l-gap::before { content: ""; display: block; width: 1em; height: 1em; background: var(--accent); -webkit-mask: var(--ico-wave) center / contain no-repeat; mask: var(--ico-wave) center / contain no-repeat; }

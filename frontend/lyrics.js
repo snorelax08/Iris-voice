@@ -50,7 +50,7 @@ window.IrisLyrics = (() => {
     const id = ++asked;
     words = null;
     draw();
-    if (!on || !song || !available()) return;
+    if (!on || !song || !(song.seconds > 0) || !available()) return;
     const { key, title, artists, seconds } = song;
     try {
       const res = await fetch('/api/lyrics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, artists, seconds }) });
@@ -68,12 +68,16 @@ window.IrisLyrics = (() => {
     }
   }
   function setSong(next) {
-    if ((next && next.key) === (song && song.key)) return;
+    // The first event of a song can come without its length: then the next one counts too.
+    if ((next && next.key) === (song && song.key) && !(song && !(song.seconds > 0) && next.seconds > 0)) return;
     song = next;
     load();
   }
   function set(value) {
-    if (on === value) return;
+    if (on === value) {
+      if (on && !words) load(); // "show lyrics" again after a failure tries again
+      return;
+    }
     on = value;
     try { window.localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* ignore */ }
     if (!on) hooks.note('');
@@ -94,7 +98,7 @@ window.IrisLyrics = (() => {
         b.tabIndex = i ? -1 : 0; // one stop for the Tab key; the arrow keys walk through the lines
         b.textContent = l.text;
         b.addEventListener('click', (e) => {
-          heldUntil = 0;
+          heldUntil = 1; // over: the next tick brings the line back into place
           hooks.seek(l.t);
           tick();
           if (e.detail > 0) b.blur(); // Space goes back to play and pause
@@ -181,6 +185,7 @@ window.IrisLyrics = (() => {
       follow(true);
       hooks.line(line());
     }
+    if (heldUntil && performance.now() >= heldUntil) { heldUntil = 0; follow(true); }
     gaze();
   }
   const line = () => (words && words.timed && now >= 0 ? words.lines[now].text : '');
@@ -207,6 +212,8 @@ window.IrisLyrics = (() => {
       heldUntil = performance.now() + 4000;
       rows[to].firstElementChild.focus();
     });
+    // The Hindi letters' font comes when the first such line is drawn, and has other widths.
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { shaped = ''; if (shown) shape(); });
     setInterval(() => { if (words && on && !document.hidden) tick(); }, 100);
   }
 

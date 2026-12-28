@@ -176,12 +176,12 @@
   const PLAY_TITLES = /^(hold on|freeze|silence|quiet|shut up|change)$/;
 
   // Live lyrics. Anchored: "the song with the lyrics ..." is still a search for a song.
-  const LYRICS_WORD = '(?:the |live |song |its |gaane ke |gaane ki |gaana |is gaane ke |is gaane ki |iss gaane ke |is song ke |is song ki |song ke |iske )*(?:lyrics?|bol)';
+  const LYRICS_WORD = '(?:the |this |live |song |songs |its |iska |iski |gaane ke |gaane ki |gaana |is gaane ke |is gaane ki |iss gaane ke |is song ke |is song ki |song ke |iske )*(?:lyrics?|bol)';
   const LYRICS_FOR = '(?: (?:of|for|to) (?:this|the|this song|the song|it))?';
   const LYRICS_ON = new RegExp('^(?:lyrics|(?:show|open|display|turn on|switch on|put on|bring up|see|start)(?: me)? ' + LYRICS_WORD + LYRICS_FOR + '|(?:turn|switch) ' + LYRICS_WORD + ' on|' +
-    LYRICS_WORD + ' (?:on|dikhao|dikha do|dikha|dikhana|chalu|kholo|khol do|show|on karo|on kar do|chalu karo|chalu kar do|show karo))$');
-  const LYRICS_OFF = new RegExp('^(?:(?:hide|close|turn off|switch off|remove|stop)(?: the| live)* lyrics|no(?: more)? lyrics|(?:turn|switch)(?: the)? lyrics off|' +
-    LYRICS_WORD + ' (?:off|band|band karo|band kar do|hatao|hata do|chhupao|chupao|off karo|off kar do|close|hide))$');
+    LYRICS_WORD + ' (?:on|dikhao|batao|dikha do|dikha|dikhana|chalu|kholo|khol do|show|on karo|on kar do|chalu karo|chalu kar do|show karo))$');
+  const LYRICS_OFF = new RegExp('^(?:(?:hide|close|turn off|switch off|remove|stop) ' + LYRICS_WORD + LYRICS_FOR + '|no(?: more)? lyrics|(?:turn|switch) ' + LYRICS_WORD + ' off|' +
+    LYRICS_WORD + ' (?:off|bandh?|bandh? karo|bandh? kar do|mat dikhao|hatao|hata do|chhupao|chupao|off karo|off kar do|close|hide))$');
 
   const MUTE = /^(mute|mute it|mute the (music|song|volume)|awaaz band karo|awaz band karo|(awaaz|awaz|sound|music|volume|gaana)( ko)? mute)$/;
   const UNMUTE = /^(unmute|unmute it|unmute the (music|song|volume)|(awaaz|awaz|sound|music|volume|gaana)( ko)? unmute|(awaaz|awaz|sound|volume)( wapas)? on)$/;
