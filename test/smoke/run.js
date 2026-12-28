@@ -1,6 +1,6 @@
 // Browser smoke test (optional; needs Chromium + Playwright, not part of `npm test`).
 //   npm run smoke            -> runs the contract behaviours headlessly
-//   npm run smoke -- page    -> only test/smoke/page.js (also: scenarios, bugfixes, phone, queue)
+//   npm run smoke -- page    -> only test/smoke/page.js (also: scenarios, bugfixes, phone, queue, lyrics)
 //   SCREENS=1 npm run smoke  -> also writes docs/screens/*.png at 390x844 and 1440x900
 //
 // The REAL frontend is served from disk through Playwright request interception; the
@@ -78,9 +78,19 @@ function collection(body) {
   return { action: 'not_found', options: [], confidence: 0, kind: body.kind, message: `I couldn't find that ${body.kind}.`, debug: { ms: 2 } };
 }
 
-const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
+// Live lyrics: made-up lines. Iris has an intro, a long pause and Hindi letters; Kyon has no times;
+// Believer has none; Stronger fails.
+const LINES = [[6, 'Hold on'], [9, 'A made up line that is a good deal longer than the others are'], [14, 'Paper boats along the river'], [18, ''], [27, 'यह बस एक नकली पंक्ति है'], [31, 'Up'], [33, 'Every window has a light in it tonight'], [38, 'Nothing here was ever sung']];
+function lyrics(title) {
+  if (title === 'Iris') return { lyrics: { timed: true, lines: LINES.concat(Array.from({ length: 20 }, (_, i) => [44 + i * 5, `Made up line number ${i + 9}`])).map(([s, text]) => ({ t: s * 1000, text })) } };
+  if (title === 'Kyon') return { lyrics: { timed: false, lines: LINES.filter((l) => l[1]).map(([, text]) => ({ text })) } };
+  if (/^Stronger/.test(title)) return null;
+  return { lyrics: null };
+}
 
-async function newPage(browser, { loggedIn = true, viewport = { width: 1440, height: 900 }, statusFailures = 0, reducedMotion = 'no-preference', firstRunDone = true, userAgent, logoutFails = false, init = [] } = {}) {
+const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
+
+async function newPage(browser, { loggedIn = true, viewport = { width: 1440, height: 900 }, statusFailures = 0, reducedMotion = 'no-preference', firstRunDone = true, userAgent, logoutFails = false, liveLyrics = true, init = [] } = {}) {
   const ctx = await browser.newContext({ viewport, reducedMotion, userAgent, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   const state = { resolves: [], collections: [], discovers: [], statusCalls: 0, errors: [] };
@@ -153,7 +163,13 @@ async function newPage(browser, { loggedIn = true, viewport = { width: 1440, hei
       await new Promise((res) => setTimeout(res, 60));
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ action: 'play', tracks, label, message: `Playing ${label}: 12 songs.`, debug: { ms: 5, playlists: ['fake'], seeds: [] } }) });
     }
-    if (p === '/config.js') return route.fulfill({ contentType: 'application/javascript', body: 'window.IRIS_POSTHOG_KEY = "";' });
+    if (p === '/config.js') return route.fulfill({ contentType: 'application/javascript', body: `window.IRIS_POSTHOG_KEY = ""; window.IRIS_LIVE_LYRICS = ${liveLyrics};` });
+    if (p === '/api/lyrics') {
+      const body = JSON.parse(req.postData() || '{}');
+      (state.lyrics = state.lyrics || []).push(body);
+      const r = lyrics(body.title);
+      return route.fulfill({ status: r ? 200 : 502, contentType: 'application/json', body: JSON.stringify(r || {}) });
+    }
     let file = p === '/' ? '/index.html' : p;
     const full = file.startsWith('/shared/') ? path.join(ROOT, file) : path.join(ROOT, 'frontend', file);
     if (!fs.existsSync(full)) return route.fulfill({ status: 404, body: 'not found' });
@@ -221,7 +237,7 @@ async function main() {
   const browser = await chromium.launch();
   try {
     const only = process.argv[2]; // e.g. `npm run smoke -- page` runs one file
-    for (const file of ['scenarios', 'bugfixes', 'page', 'phone', 'queue']) {
+    for (const file of ['scenarios', 'bugfixes', 'page', 'phone', 'queue', 'lyrics']) {
       if (!only || only === file) await require(`./${file}`)(browser, module.exports);
     }
   } catch (err) {
