@@ -94,7 +94,9 @@ document.addEventListener('DOMContentLoaded', () => {
       shuffle_off: "shuffle",
       repeat_track: "repeat",
       repeat_context: "repeat",
-      repeat_off: "repeat"
+      repeat_off: "repeat",
+      lyrics_on: "lyrics",
+      lyrics_off: "lyrics"
     };
 
     return categories[type] || "other";
@@ -1117,6 +1119,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         case 'shuffle_off':
           await runControl(commandId, "shuffle_off", 'shuffle', false, seq);
+          break;
+
+        case 'lyrics_on':
+        case 'lyrics_off':
+          if (window.IrisLyrics && window.IrisLyrics.available()) {
+            window.IrisLyrics.set(intent.type === 'lyrics_on');
+            if (intent.type === 'lyrics_on' && !nowTrack) askUser('Lyrics are on. Which song do you want?', seq, { kind: 'song' });
+          } else askUser('Lyrics are turned off on this Iris.', seq);
           break;
 
         case 'repeat_track':

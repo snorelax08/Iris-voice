@@ -44,7 +44,8 @@
     asked: '',        // the last command, for the "You said" line
     asking: false,    // three options on screen
     answer: false,    // Iris said something other than "playing X"
-    matched: false    // a song was picked and is about to start
+    matched: false,   // a song was picked and is about to start
+    shownAt: 0        // when the page changed to this song
   };
 
   // ------------------------------------------------------------ flags -> body classes
@@ -127,6 +128,9 @@
     return { big: cap, rest: S.phase === 'idle' ? 'Try \u201cIris, play Believer\u201d or \u201cIris, kesariya bajao\u201d. Or just tap the eye.' : '' };
   }
 
+  const Lyrics = window.IrisLyrics && window.IrisLyrics.available() ? window.IrisLyrics : null;
+  const TITLE_MS = 2600; // a new song shows its name first
+
   let long = false;
   let queued = false;
   // Several events and text changes land together; draw once after all of them.
@@ -147,6 +151,11 @@
       const text = hint.textContent;
       hint.hidden = !text || plain(text).startsWith(plain(h.big)) || S.asking || (!!S.song && text.startsWith(`Playing ${S.song.name}`));
     }
+    // Lyrics take the place of the big words, except when those have something to say.
+    const sing = !!Lyrics && Lyrics.ready() && !!S.song && S.song.key === S.trackKey && !isLive() && !S.asking && !S.matched &&
+      !(S.phase === 'speaking' && S.answer) && performance.now() - S.shownAt > TITLE_MS;
+    body.classList.toggle('singing', sing);
+    if (Lyrics) Lyrics.show(sing);
     body.classList.toggle('busy', isLive());
     body.classList.toggle('asking', S.asking && !isLive());
     $('choices').hidden = isLive();
@@ -155,7 +164,7 @@
     Eye.state.playing = S.playing;
     Eye.state.shut = S.phase === 'off' && S.signedIn && S.reason !== 'login';
     const song = S.song ? `${S.song.name}, ${S.song.artist}` : '';
-    $('ambientText').textContent = isLive() && h ? h.big : S.asking || S.answer ? $('phaseCaption').textContent : song;
+    $('ambientText').textContent = isLive() && h ? h.big : S.asking || S.answer ? $('phaseCaption').textContent : (sing && Lyrics.line()) || song;
     layout();
   }
 
@@ -193,19 +202,20 @@
     const W = window.innerWidth;
     const H = window.innerHeight;
     const phone = W < 760; // same width as the media query in stage.css
+    const singing = body.classList.contains('singing');
     const g = Eye.goal;
     if (body.classList.contains('ambient')) {
       g.R = Math.max(W, H) * (phone ? 0.4 : 0.36);
       g.x = W / 2;
       g.y = H * 0.48;
     } else if (phone) {
-      g.R = Math.min(W * 0.43, H * 0.235) * (long || S.asking ? 0.8 : 1);
+      g.R = Math.min(W * 0.43, H * 0.235) * (singing ? 0.66 : long || S.asking ? 0.8 : 1);
       g.x = W * 0.6;
       g.y = g.R * 0.98 + 40;
     } else {
       // A long name gets more room: the eye steps aside.
-      g.R = Math.min(H * 0.47, W * 0.285) * (long ? 0.84 : 1);
-      g.x = W * (long ? 0.82 : 0.735);
+      g.R = Math.min(H * 0.47, W * 0.285) * (long && !singing ? 0.84 : 1);
+      g.x = W * (long && !singing ? 0.82 : 0.735);
       g.y = H * 0.475;
     }
     const e = $('stage').style;
@@ -216,7 +226,14 @@
     const col = $('col');
     const side = col.offsetLeft;
     col.style.width = `${phone ? W - side * 2 : Math.max(330, Math.min(g.x - g.R * 1.03 - side, 900))}px`;
-    fit(phone ? g.y + g.R * 0.92 : Math.min(92, H * 0.14));
+    const top = phone ? g.y + g.R * 0.92 : Math.min(92, H * 0.14);
+    if (singing) { // the lyrics get all the height that is left
+      const box = $('lyrics');
+      const others = col.offsetHeight - box.offsetHeight;
+      const px = `${Math.max(90, Math.round(col.getBoundingClientRect().bottom - top - others))}px`;
+      if (box.style.height !== px) box.style.height = px;
+      Lyrics.shape();
+    } else fit(top);
     Eye.resize();
   }
   // Short names stretch wide, long names condense and take more lines.
@@ -489,9 +506,10 @@
   }
   const fill = (input) => input.style.setProperty('--p', `${(100 * input.value) / (input.max || 1)}%`);
 
+  const position = () => (S.playing ? Math.min(prog.dur, prog.pos + (performance.now() - prog.at)) : prog.pos);
   function renderProgress() {
     if (prog.dragging) return;
-    const pos = S.playing ? Math.min(prog.dur, prog.pos + (performance.now() - prog.at)) : prog.pos;
+    const pos = position();
     const seek = $('dockSeek');
     seek.max = String(Math.max(1000, prog.dur));
     seek.value = String(pos);
@@ -508,8 +526,11 @@
     const id = /^spotify:track:([A-Za-z0-9]+)$/.exec(track.uri || '');
     const url = id ? `https://open.spotify.com/track/${id[1]}` : '';
     const album = (track.album && track.album.name) || '';
-    S.song = Object.assign({ name, artist: (track.artists || []).map((a) => a.name).join(', '), album, art, url, first: ((track.artists || [])[0] || {}).name || '' }, splitTitle(name));
+    S.song = Object.assign({ key: track.uri || track.name, name, artist: (track.artists || []).map((a) => a.name).join(', '), album, art, url, first: ((track.artists || [])[0] || {}).name || '' }, splitTitle(name));
     S.matched = false;
+    S.shownAt = performance.now();
+    setTimeout(render, TITLE_MS + 20);
+    $('dockName').textContent = S.song.main;
     $('dockArtist').textContent = S.song.artist;
     $('dockAlbum').textContent = album;
     $('spotifyLink').href = url || 'https://open.spotify.com/';
@@ -549,6 +570,7 @@
     S.playing = !!track && !st.paused;
     const sameSong = key === S.trackKey;
     $('dockTitle').textContent = track ? track.name : 'Nothing playing';
+    if (Lyrics) Lyrics.setSong(track ? { key, title: track.name, artists: (track.artists || []).map((a) => a.name), seconds: (Number(st.duration) || 0) / 1000 } : null);
     if (key !== S.trackKey) {
       S.trackKey = key;
       if (track) changeSong(track, largestImage(track.album && track.album.images));
@@ -611,6 +633,27 @@
       call('seek', prog.pos);
     });
     input.addEventListener('pointerup', () => setTimeout(() => input.blur(), 0)); // give the arrow keys back to skip
+  });
+
+  // ------------------------------------------------------------ lyrics (lyrics.js; IRIS_LIVE_LYRICS on the server)
+  feature('lyrics', () => {
+    if (!Lyrics) return;
+    const btn = $('dockLyrics');
+    const sync = () => btn.setAttribute('aria-pressed', String(Lyrics.isOn()));
+    btn.hidden = false;
+    $('sayLyrics').hidden = false;
+    Lyrics.init({
+      changed: () => { sync(); render(); },
+      note: (text) => setNote('lyrics', text, '', 1, 6000),
+      line: () => { if (body.classList.contains('ambient')) render(); },
+      position,
+      seek: (ms) => { prog.pos = ms; prog.at = performance.now(); renderProgress(); call('seek', ms); }
+    });
+    btn.addEventListener('click', (e) => {
+      Lyrics.set(!Lyrics.isOn());
+      if (e.detail > 0) btn.blur();
+    });
+    sync();
   });
 
   // Volume slider: reads the real level once, follows "Volume set to N%" log lines, and
@@ -955,6 +998,7 @@
       const after = own.length ? own : coming;
       const dock = $('dockQueue');
       dock.textContent = items.length ? `Up next (${items.length})` : 'Up next';
+      dock.dataset.count = items.length || ''; // a narrow phone shows only this
       if (!isOpen() || dragging) return; // a redraw would take the row out of the hand
       const buttons = () => [...$('queueList').querySelectorAll('button'), ...$('afterList').querySelectorAll('button')];
       const focused = buttons().indexOf(document.activeElement);

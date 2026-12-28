@@ -1,5 +1,10 @@
 # TASKS.md — Iris Post-Audit Work
 
+## Live lyrics (2026-12-28)
+
+- [x] Lyrics that follow the song, with the eye reading along; "show lyrics" and "lyrics dikhao" (code + offline tests)
+- [ ] `docs/MANUAL_CHECKS.md` "Live lyrics" on the real account and a phone
+
 ## Queue (2026-12-27)
 
 - [x] "Add to the queue", "play next" and the "Up next" list (code + offline tests)

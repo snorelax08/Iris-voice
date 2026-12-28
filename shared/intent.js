@@ -175,6 +175,14 @@
   // Titles that are also commands: after a clear "play" they are the song ("play Hold On").
   const PLAY_TITLES = /^(hold on|freeze|silence|quiet|shut up|change)$/;
 
+  // Live lyrics. Anchored: "the song with the lyrics ..." is still a search for a song.
+  const LYRICS_WORD = '(?:the |live |song |its |gaane ke |gaane ki |gaana |is gaane ke |is gaane ki |iss gaane ke |is song ke |is song ki |song ke |iske )*(?:lyrics?|bol)';
+  const LYRICS_FOR = '(?: (?:of|for|to) (?:this|the|this song|the song|it))?';
+  const LYRICS_ON = new RegExp('^(?:lyrics|(?:show|open|display|turn on|switch on|put on|bring up|see|start)(?: me)? ' + LYRICS_WORD + LYRICS_FOR + '|(?:turn|switch) ' + LYRICS_WORD + ' on|' +
+    LYRICS_WORD + ' (?:on|dikhao|dikha do|dikha|dikhana|chalu|kholo|khol do|show|on karo|on kar do|chalu karo|chalu kar do|show karo))$');
+  const LYRICS_OFF = new RegExp('^(?:(?:hide|close|turn off|switch off|remove|stop)(?: the| live)* lyrics|no(?: more)? lyrics|(?:turn|switch)(?: the)? lyrics off|' +
+    LYRICS_WORD + ' (?:off|band|band karo|band kar do|hatao|hata do|chhupao|chupao|off karo|off kar do|close|hide))$');
+
   const MUTE = /^(mute|mute it|mute the (music|song|volume)|awaaz band karo|awaz band karo|(awaaz|awaz|sound|music|volume|gaana)( ko)? mute)$/;
   const UNMUTE = /^(unmute|unmute it|unmute the (music|song|volume)|(awaaz|awaz|sound|music|volume|gaana)( ko)? unmute|(awaaz|awaz|sound|volume)( wapas)? on)$/;
 
@@ -685,6 +693,8 @@
     if (PREVIOUS.test(t) || PREVIOUS_HI.test(t)) return { type: 'previous', intent: 'PREVIOUS_TRACK', confidence: 0.97 };
     if (RESUME.test(t)) return { type: 'resume', intent: 'RESUME', confidence: 0.96 };
     if (REJECT.test(t) || REJECT_LONG.test(t)) return { type: 'reject', intent: 'REJECT', confidence: 0.95 };
+    if (LYRICS_ON.test(t)) return { type: 'lyrics_on', intent: 'SHOW_LYRICS', confidence: 0.96 };
+    if (LYRICS_OFF.test(t)) return { type: 'lyrics_off', intent: 'HIDE_LYRICS', confidence: 0.96 };
     if (MUTE.test(t)) return { type: 'mute', intent: 'MUTE', confidence: 0.98 };
     if (UNMUTE.test(t)) return { type: 'unmute', intent: 'UNMUTE', confidence: 0.98 };
     return null;
