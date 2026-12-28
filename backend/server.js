@@ -8,6 +8,7 @@ require('dotenv').config();
 
 const authRoutes = require('./auth');
 const resolveRoutes = require('./routes/resolve');
+const liveLyrics = require('./music/livelyrics');
 
 const app = express();
 const PORT = process.env.PORT || 8888;
@@ -69,8 +70,9 @@ if (sessionStore) {
 app.use(session(sessionOptions));
 
 // The browser needs the PostHog key, but it belongs to whoever runs Iris, not in the code.
+// Live lyrics are the choice of whoever runs Iris too (music/livelyrics.js says why).
 app.get('/config.js', (req, res) => {
-  res.type('application/javascript').send(`window.IRIS_POSTHOG_KEY = ${JSON.stringify(process.env.POSTHOG_KEY || '')};\n`);
+  res.type('application/javascript').send(`window.IRIS_POSTHOG_KEY = ${JSON.stringify(process.env.POSTHOG_KEY || '')};\nwindow.IRIS_LIVE_LYRICS = ${liveLyrics.enabled()};\n`);
 });
 
 app.use('/auth', authRoutes);

@@ -130,4 +130,4 @@ async function verifyLyric(song, line, deps = {}) {
   return rows.some((r) => lyricsContain(r.plainLyrics, line));
 }
 
-module.exports = { extractLyric, lyricsContain, verifyLyric, enabled };
+module.exports = { extractLyric, lyricsContain, verifyLyric, lrclibSearch, enabled };

@@ -12,14 +12,15 @@ one very big line: the song name, your own words while you speak, or what Iris n
 | `frontend/palette.js` | Album cover pixels -> page and iris colours (OKLCH). Pure, tested in `test/palette.test.js`. |
 | `frontend/stage.js` | Which words are big, how they fit, player buttons, options, notes, full screen, menu, log out. |
 | `frontend/share.js` | The picture for stories and posts, and its dialog. `window.IrisShare`. |
+| `frontend/lyrics.js` | Live lyrics: fetches them, follows the song, moves the eye along the line. `window.IrisLyrics`. |
 | `frontend/stage.css` | The only stylesheet. (`style.css` and `polish.css` are gone; what was still used moved here.) |
 | `frontend/iris.js` | Captions, `body.phase-*`, and the 2D eye used when the 3D one can't run. |
 | `frontend/polish.js` | Toasts, recent commands, hint text, keyboard. Unchanged. |
-| `frontend/fonts/` | Anek Latin (variable width and weight), SIL Open Font License, served by us. |
+| `frontend/fonts/` | Anek Latin (variable width and weight), SIL Open Font License, served by us. Anek Devanagari (weight only) loads when Hindi letters are on the page. |
 | `frontend/icon.svg`, `icon-192.png`, `icon-512.png` | "Sound iris": an iris made of sound bars. The SVG has fewer, thicker bars so it reads at tab size. |
 
 Script order: `flags.js`, `analytics.js`, Spotify SDK, `intent.js`, `verify.js`, `context.js`, `spotify.js`,
-`voice.js`, `voicelevel.js`, `duck.js`, `app.js`, `polish.js`, `palette.js`, `eye.js`, `share.js`, `stage.js`, `iris.js`.
+`voice.js`, `voicelevel.js`, `duck.js`, `app.js`, `polish.js`, `palette.js`, `eye.js`, `share.js`, `lyrics.js`, `stage.js`, `iris.js`.
 `stage.js` must come before `iris.js`: it decides whether the 2D eye is needed.
 
 ## What the eye means
@@ -33,6 +34,7 @@ Script order: `flags.js`, `analytics.js`, Spotify SDK, `intent.js`, `verify.js`,
 | Half shut | Paused |
 | Shut | Microphone off, blocked or missing |
 | Glances left or right | Previous or next |
+| Moves along a line of lyrics | That line is being sung |
 
 The reflection in the eye is a window whose five panes are sound bars, like the icon.
 Every song gets its own iris pattern, and the same song always gets the same one.
@@ -56,6 +58,17 @@ hidden. `headline()` in `stage.js` picks what people see (`#said`, `#big`, `#suf
 `fit()` tries five letter widths and keeps the best one: short names stretch wide, long names get
 narrow and use more lines. Above 26 letters the eye also gets smaller and moves aside. "(From ...)",
 "- Live" and similar go on the smaller third line.
+
+## Lyrics
+
+With "Lyrics" on, a new song still shows its name for 2.6 seconds. Then the lyrics take the place of the big
+words, and the name moves to the player. The line being sung opens like an eyelid; the others are smaller and
+dimmer, and nothing wraps anew when a line opens. Short lines stretch wide and long ones get narrow, like song
+names. A pause of 4 seconds or more shows sound bars. Your own words, questions and answers always go first.
+
+LRCLIB knows when a line starts, not when each word does. The eye's pace along a line is a guess from its
+length, so no word is marked as the one being sung. Without times, the words are a plain page to scroll.
+With `prefers-reduced-motion` the eye stays still and the lines jump instead of glide.
 
 ## Menu and sharing
 

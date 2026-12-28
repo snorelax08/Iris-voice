@@ -9,13 +9,14 @@ const { resolveCollection, typed } = require('../music/collections');
 const discovery = require('../music/discovery');
 const llm = require('../music/llm');
 const lyrics = require('../music/lyrics');
+const liveLyrics = require('../music/livelyrics');
 const { extractIntent } = require('../../shared/intent');
 
 const router = express.Router();
 
 // On a public address anyone can call these, and a lyric line reaches the AI key before
 // Spotify checks the sign-in. So no sign-in, no lookup.
-router.use(['/resolve', '/collection', '/search', '/playlist-songs', '/discover'], (req, res, next) => {
+router.use(['/resolve', '/collection', '/search', '/playlist-songs', '/discover', '/lyrics'], (req, res, next) => {
   if (req.session && req.session.spotifyTokens) return next();
   res.status(401).json({ error: 'not_logged_in' });
 });
@@ -158,6 +159,23 @@ router.post('/playlist-songs', async (req, res) => {
     // Spotify doesn't let apps read every playlist: that is no failure of Iris.
     const status = [403, 404].includes(err.status) ? 404 : statusFor(err);
     res.status(status).json({ error: err.message });
+  }
+});
+
+// The words of the song that is playing. Only its title, artists and length go to LRCLIB.
+router.post('/lyrics', async (req, res) => {
+  if (!liveLyrics.enabled()) return res.status(404).json({ error: 'off' });
+  const body = req.body || {};
+  const str = (v) => (typeof v === 'string' ? v.slice(0, 200).trim() : '');
+  const title = str(body.title);
+  const artists = (Array.isArray(body.artists) ? body.artists : []).map(str).filter(Boolean).slice(0, 5);
+  const seconds = Number(body.seconds);
+  if (!title || !artists.length || !(seconds > 0)) return res.status(400).json({ error: 'missing_song' });
+  try {
+    res.json({ lyrics: await liveLyrics.findLyrics({ title, artists, seconds }) });
+  } catch (err) {
+    console.error('[Iris:lyrics] failed:', err.message);
+    res.status(502).json({ error: 'lyrics_failed' });
   }
 });
 

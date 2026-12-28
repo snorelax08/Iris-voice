@@ -267,3 +267,16 @@ Needs Spotify Premium. Play a song first, with more songs after it (an album or 
 | 13 | Tap the plus of your own playlist, then the play button of a public one. | The first adds its songs to the queue and the music goes on. The second plays. |
 | 14 | Play a playlist, open "Up next", and drag two songs in "After that". Say "Iris, next" a few times. | The songs play in your order, each once. |
 | 15 | Remove all but one song from "After that", then skip past that one. | The playlist goes on behind the songs that were listed, without repeating them. |
+
+## Live lyrics (2026-12-28)
+
+| # | Do this | Pass when |
+|---|---|---|
+| 1 | Play a well-known English song and say "Iris, show lyrics". | The name shows first, then the lyrics. Each line opens as it is sung, not clearly early or late, and the eye follows it. |
+| 2 | Tap a line further down. | The song jumps to that line. |
+| 3 | Scroll with the wheel or your finger. | The page stays where you put it for about 4 seconds, then returns to the line being sung. |
+| 4 | Play a Hindi song, for example Kesariya, then Tum Hi Ho. | Lyrics in Hinglish where they exist, else in Hindi letters. |
+| 5 | Say "Iris, pause" while the lyrics are on. | Your words show large, the music pauses, and the lyrics come back. |
+| 6 | Say "Iris, next". | The next song shows its name, then its own lyrics or "No lyrics found for this song." |
+| 7 | Say "Iris, lyrics band karo", then "Iris, lyrics dikhao". | They go and come back; the song plays on. |
+| 8 | The same on a phone, and with the full-screen eye. | Everything fits. The full-screen eye shows the line being sung. |

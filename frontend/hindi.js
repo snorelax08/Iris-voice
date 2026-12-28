@@ -19,7 +19,9 @@ const IrisHindi = (() => {
     // (real log, 2026-12-27). Not "माई", which is in song titles ("Mayi Ri").
     'माय': 'my', 'प्लेलिस्ट': 'playlist',
     // "Add this to the queue". Not "क्यू": it is also how "why" is written, in titles too.
-    'ऐड': 'add', 'एड': 'add', 'दिस': 'this', 'आफ्टर': 'after'
+    'ऐड': 'add', 'एड': 'add', 'दिस': 'this', 'आफ्टर': 'after',
+    // "Show lyrics", "lyrics dikhao", "hide lyrics"
+    'लिरिक्स': 'lyrics', 'लिरिक': 'lyrics', 'शो': 'show', 'हाइड': 'hide', 'ऑफ': 'off'
   };
   // Words it wrote for "Iris". voice.js takes "rs" as "Iris" only with a clear command after it.
   ['आरएस', 'आईएस', 'वायरस', 'पाइरेट्स', 'एरीज'].forEach((w) => { WORDS[w] = 'rs'; });

@@ -49,6 +49,7 @@ It started with one annoyance. Voice assistants tend to expect one language, spo
 | Leave something out | "Iris, kuch romantic chalao but Arijit ke alawa" |
 | Control the music | "Iris, pause" · "Iris, agla gaana" · "Iris, volume 40" · "Iris, shuffle on" |
 | Queue songs | "Iris, add this to the queue" · "Iris, play Kesariya next" |
+| Read along | "Iris, show lyrics" · "Iris, lyrics dikhao" · "Iris, hide lyrics" |
 | Refer back to something | "Iris, play more songs by that artist" · "Iris, play that again" |
 | Find a song from its words | "Iris, play the song whose chorus says don't stop believin" * |
 
@@ -60,6 +61,7 @@ A few things make it nicer to live with:
 - **It turns the music down to hear you**, then brings it back up.
 - **It checks that things really happened.** After "pause", Iris looks at the player before it says the music is paused.
 - **It has a face.** The 3D eye opens wide to listen, blinks between songs and takes its colours from the album cover.
+- **It reads along.** Turn on "Lyrics" and the line being sung opens beside the eye, which follows it. Tap a line to jump there.
 
 ![Iris asking "Which one?" with three songs called Stronger](docs/images/iris-which-one.jpg)
 
@@ -295,6 +297,7 @@ The first number is the fairer one. One of its 58 was a sentence Iris was delibe
 | Songs, artists, albums, playlists, "that again" | Checked |
 | Pause, next, volume, shuffle, repeat | Checked |
 | Queueing songs, and the "Up next" list | Not checked yet |
+| Live lyrics | Not checked yet |
 | Follow-up questions | Checked |
 | Waking up and taking commands over music | Checked with one person's voice, in one room |
 | Mood, genre and activity requests | Partly checked |
@@ -319,6 +322,7 @@ Plain JavaScript, HTML and CSS · Node.js and Express · the browser's Web Speec
 | `frontend/app.js` | Connects voice, requests and playback |
 | `frontend/spotify.js`, `verify.js` | The Spotify player, and checking that it obeyed |
 | `frontend/queue.js` | The songs waiting their turn |
+| `frontend/lyrics.js` | The live lyrics |
 | `frontend/eye.js`, `palette.js`, `stage.js`, `iris.js` | The eye, the colours and the page |
 | `frontend/share.js` | The picture for stories and posts |
 | `frontend/flags.js` | Switches for turning features on and off |
@@ -343,6 +347,7 @@ Plain JavaScript, HTML and CSS · Node.js and Express · the browser's Web Speec
 Checked in December 2026, against the policy that takes effect on 7 January 2027. Please read the current versions yourself.
 
 - The [Spotify Developer Policy](https://developer.spotify.com/policy) (section III.3) **does not allow apps that let people control Spotify with their voice**, or that act as assistants. There is no stated exception for personal projects. Iris is shared as code to learn from, not as a service. If you connect it to Spotify, that is your decision and your developer account. Don't offer it to the public without Spotify's permission.
+- Section III.5 **does not allow combining Spotify's music with content from another service, and names song lyrics as an example**. The live lyrics do that. `IRIS_LIVE_LYRICS=off` turns them off.
 - A new Spotify app is for [its owner and up to five people the owner adds](https://developer.spotify.com/documentation/web-api/concepts/access-tiers). The owner needs Premium.
 - Apps that stream Spotify's music can't be sold or carry advertising.
 - Spotify's music and data must not be used to train AI models.
@@ -351,7 +356,7 @@ Checked in December 2026, against the policy that takes effect on 7 January 2027
 
 - **Your voice:** Chrome's normal speech recognition sends sound to Google. The on-device download keeps the main recognition on your computer, but the extra Hindi listener still works online unless you set `secondEar: false`.
 - **Your Spotify sign-in:** tokens are encrypted and stay on the server you run.
-- **Lyrics:** for requests by lyrics, song titles and artists are looked up on LRCLIB.
+- **Lyrics:** for requests by lyrics, song titles and artists are looked up on LRCLIB. With live lyrics on, that happens for each song you play. Iris's server asks, so LRCLIB doesn't see who you are.
 - **Usage statistics:** Iris sends events such as "song played" or "command failed" to PostHog, without what you said or which song it was. Each person gets a code made from their Spotify account, so their use can be told apart; no name, email or Spotify id is sent. They are off unless you set `POSTHOG_KEY` in `.env` to your own PostHog project key. If you run Iris for friends, their events go to your project, so tell them.
 
 ## Optional settings
@@ -364,6 +369,7 @@ Add these to `.env` if you want them.
 | `IRIS_LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY=...` | The same with Anthropic. |
 | `IRIS_LLM_DAILY_MAX=200` | The most AI requests per day |
 | `IRIS_LYRICS=off` | Turns off the lyrics check |
+| `IRIS_LIVE_LYRICS=off` | Takes the live lyrics away for everyone (see [Spotify's rules](#spotifys-rules)) |
 | `POSTHOG_KEY=...` | Sends usage statistics to your own PostHog project (US cloud). Empty by default. |
 
 <details>
@@ -424,7 +430,7 @@ Never include keys, `.env` files or recordings of people.
 
 Iris is made by Atharwa Vatsyayan and released under the [MIT License](LICENSE). You can use, change and share the code if you keep the licence notice.
 
-The licence doesn't cover the Spotify name and logo, which belong to Spotify, or the Anek Latin font, which has its own [SIL Open Font License](frontend/fonts/OFL.txt). Music, covers and lyrics belong to their owners.
+The licence doesn't cover the Spotify name and logo, which belong to Spotify, or the Anek Latin and Anek Devanagari fonts, which have their own [SIL Open Font License](frontend/fonts/OFL.txt). Music, covers and lyrics belong to their owners.
 
 Thanks to [LRCLIB](https://lrclib.net/) for free lyrics, and to [Spotify](https://developer.spotify.com/), [PostHog](https://posthog.com/), [Node.js](https://nodejs.org/) and [Express](https://expressjs.com/).
 

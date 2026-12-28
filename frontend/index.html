@@ -50,6 +50,8 @@
     <p id="said" class="said" aria-hidden="true"></p>
     <p id="big" class="big" aria-hidden="true"></p>
     <p id="suffix" class="suffix" aria-hidden="true"></p>
+    <!-- In their place while a song plays with lyrics on (lyrics.js). -->
+    <div id="lyrics" class="lyrics" role="region" aria-label="Lyrics"></div>
 
     <!-- What screen readers hear: the same words from their source (iris.js, app.js). -->
     <p id="phaseCaption" class="sr-only" aria-live="polite">Connect Spotify to begin</p>
@@ -84,9 +86,11 @@
           </div>
           <div class="song-meta">
             <h2 id="dockTitle" class="sr-only">Nothing playing</h2>
+            <p id="dockName" class="dock-name" aria-hidden="true"></p>
             <p id="dockArtist" class="dock-artist"></p>
             <p id="dockAlbum" class="dock-album"></p>
           </div>
+          <button id="dockLyrics" class="up-next-btn lyrics-btn" type="button" aria-pressed="false" hidden>Lyrics</button>
           <button id="dockQueue" class="up-next-btn" type="button" aria-expanded="false" aria-controls="upNext">Up next</button>
         </div>
         <div class="seek-row">
@@ -147,7 +151,7 @@
     </div>
     <h3>Things you can say</h3>
     <p class="drawer-note">“Iris, play Believer”, “Iris, kesariya bajao”, “Iris, pause”, “Iris, next”, “Iris, volume
-      up”, “Iris, shuffle on”, “Iris, option two”, “Iris, add this to the queue”, “Iris, play Believer next”. Or tap the eye and just say the song.</p>
+      up”, “Iris, shuffle on”, “Iris, option two”, “Iris, add this to the queue”, “Iris, play Believer next”<span id="sayLyrics" hidden>, “Iris, show lyrics”</span>. Or tap the eye and just say the song.</p>
     <div id="localSpeech" class="hidden">
       <h3>Hearing you over music</h3>
       <p id="localSpeechNote" class="drawer-note" aria-live="polite">Chrome can recognise your voice on this computer, which hears “Iris” better
@@ -242,6 +246,7 @@
   <script src="palette.js"></script>
   <script src="eye.js"></script>
   <script src="share.js"></script>
+  <script src="lyrics.js"></script>
   <script src="stage.js"></script>
   <script src="iris.js"></script>
 </body>

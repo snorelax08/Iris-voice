@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — live lyrics (2026-12-28)
+
+Tested with a stand-in Spotify and made-up lyrics; the search was also tried on the real LRCLIB. The real check is in `docs/MANUAL_CHECKS.md` "Live lyrics".
+
+- A "Lyrics" button beside "Up next", and "Iris, show lyrics" / "lyrics dikhao" / "hide lyrics" / "lyrics band karo". Off at first; your choice is remembered in that browser.
+- The line being sung opens like an eyelid and the eye reads along it. Tap a line to move the song there. Scrolling yourself holds the page for 4 seconds.
+- Lyrics come from LRCLIB (free, no account), only when the recording's length fits within 3 seconds. Hinglish spelling is preferred over Hindi letters when both exist. A song without times shows its words to scroll; a song without lyrics says so.
+- Spotify's Developer Policy (III.5) doesn't allow this combination. Atharwa decided to have it on the live site too; `IRIS_LIVE_LYRICS=off` on the server takes it away.
+- On phones the button shows only its icon; below 380 px "Up next" does too, with its count.
+- From the code review: "hide the song lyrics", "lyrics bandh karo" and the online recognizer's "लिरिक्स दिखाओ" no longer search for a song; artists with Japanese or Punjabi names are found and "Sia" is not "Asia"; words already found stay when a later search fails; "show lyrics" again tries again; the page returns to the sung line after you scroll; lines keep their width when the window changes.
+- New `test/livelyrics.test.js` in `npm test`, and `npm run smoke -- lyrics`.
+
 ## Unreleased — a queue (2026-12-27)
 
 Tested with a stand-in Spotify only; the real one is in `docs/MANUAL_CHECKS.md` "Queue".
