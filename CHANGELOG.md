@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — clear the queue (2026-12-30)
+
+Tested with a stand-in Spotify only; the real one is in `docs/MANUAL_CHECKS.md` "Queue", 16 to 18.
+
+- A "Clear" button beside "Your queue" in "Up next", shown while there is something to clear. By voice: "Iris, clear the queue", "remove everything from the queue", "queue khali karo", also when "queue" is heard as "cue" or "kyu". Before, Iris only pointed to "Up next".
+- The song playing and "After that" stay. So does a song that Spotify already has (from 20 seconds before the end of the current one), because Spotify can't give it back. Iris and the panel say so.
+- There is no undo, so only a whole request clears it: "add Clear to the queue" and "queue khali hai?" don't.
+
 ## Unreleased — live lyrics (2026-12-28)
 
 Tested with a stand-in Spotify and made-up lyrics; the search was also tried on the real LRCLIB. The real check is in `docs/MANUAL_CHECKS.md` "Live lyrics".

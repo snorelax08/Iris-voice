@@ -98,6 +98,18 @@
       return true;
     }
 
+    // Takes out every song that waits. "After that" stays, and so does a song that Spotify has.
+    // -> { removed: how many, kept: the song that stays, or null }
+    function clear() {
+      const lock = locked();
+      const kept = lock ? { ...items[0] } : null;
+      const before = items.length;
+      items = items.filter((x, i) => x.after || i < lock);
+      const removed = before - items.length;
+      if (removed) changed();
+      return { removed, kept };
+    }
+
     // Puts a song at another place (0 = first), or in the other part. -> false when it can't
     function move(id, to, after) {
       const i = items.findIndex((x) => x.id === id);
@@ -172,7 +184,7 @@
     const tail = () => (taken && !items.length ? taken.last : null);
     const isTaken = (uri) => !!taken && taken.uris.has(uri);
 
-    return { add, addAll, remove, move, take, release, tail, isTaken, handOver, progress, onSong, items: () => items.map((x) => ({ ...x })), size: () => items.length, sent };
+    return { add, addAll, remove, clear, move, take, release, tail, isTaken, handOver, progress, onSong, items: () => items.map((x) => ({ ...x })), size: () => items.length, sent };
   }
 
   const AFTER_MAX = 20; // Spotify tells no more

@@ -48,7 +48,7 @@ It started with one annoyance. Voice assistants tend to expect one language, spo
 | Get music for a moment | "Iris, play upbeat Punjabi songs for the gym" · "Iris, koi romantic gaana chalao" |
 | Leave something out | "Iris, kuch romantic chalao but Arijit ke alawa" |
 | Control the music | "Iris, pause" · "Iris, agla gaana" · "Iris, volume 40" · "Iris, shuffle on" |
-| Queue songs | "Iris, add this to the queue" · "Iris, play Kesariya next" |
+| Queue songs | "Iris, add this to the queue" · "Iris, play Kesariya next" · "Iris, clear the queue" |
 | Read along | "Iris, show lyrics" · "Iris, lyrics dikhao" · "Iris, hide lyrics" |
 | Refer back to something | "Iris, play more songs by that artist" · "Iris, play that again" |
 | Find a song from its words | "Iris, play the song whose chorus says don't stop believin" * |

@@ -250,7 +250,7 @@
   // One hearing of "add ... to the queue" or "play ... next" is enough, like "my ... playlist": wrongly
   // playing or skipping stops the music, wrongly queueing doesn't.
   function queueHearings(intent, others) {
-    const q = (others || []).find((i) => i.queue && i.type !== 'clarify');
+    const q = (others || []).find((i) => (i.queue && i.type !== 'clarify') || i.type === 'clear_queue');
     const loose = intent.intent === 'PLAY_TRACK' || intent.type === 'next' || intent.type === 'unknown';
     return q && !intent.queue && loose ? q : intent;
   }

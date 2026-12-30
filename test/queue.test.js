@@ -55,13 +55,24 @@ for (const [said, type, query] of [
 }
 for (const [said, type, query] of [
   ['queue band karo', 'pause'], ['skip to next in the queue', 'next'], ['play the next song in the queue', 'next'],
-  ["what's in the queue", 'clarify'], ['what songs are in the queue', 'clarify'], ['queue khali karo', 'clarify'], ['queue mein kya hai', 'clarify'], ['clear the queue', 'clarify'],
+  ["what's in the queue", 'clarify'], ['what songs are in the queue', 'clarify'], ['queue mein kya hai', 'clarify'],
   ['add Thank U Next to the queue', 'play_song', 'thank u next'], ['queue Thank U Next', 'play_song', 'thank u next'],
   ['add What Makes You Beautiful to the queue', 'play_song', 'what makes you beautiful'], ['queue Kya Mujhe Pyaar Hai', 'play_song', 'kya mujhe pyaar hai'], ['queue Band Baaja', 'play_song', 'band baaja']
 ]) {
   const i = extractIntent(said);
   check(i.type === type && (type === 'play_song' ? i.queue === 'add' && i.query === query : !i.queue), `"${said}" -> ${i.type} ${i.query || ''}`);
 }
+for (const said of [
+  'clear the queue', 'can you clear my queue please', 'empty the queue', 'clear everything from the queue', 'remove all the songs from my queue', 'clear the whole queue', 'clear up next',
+  'queue khali karo', 'queue ko khali kar do', 'queue clear karo', 'meri queue khali karo', 'saare gaane queue se hata do', 'queue se sab hata do', 'khali karo queue',
+  // heard wrong, or from Hindi letters (hindi.js)
+  'clear the cue', 'clear d kyu', 'kyon khali karo', 'kyu clear karo', 'kyu saph karo'
+]) check(extractIntent(said).type === 'clear_queue', `"${said}" clears it`);
+// It can't be undone, so anything less than a whole request must not.
+for (const said of [
+  'queue Clear', 'add Clear to the queue', 'put Empty in the queue', 'Clear queue mein daal do', 'add Empty by Juice WRLD to the queue', 'queue khali hai', 'queue khali hai kya',
+  'play clear the queue', 'play Clear', 'clear', "don't clear the queue", 'remove kesariya from the queue', 'show the queue', 'queue band karo', 'kyu hata do', 'clear the air'
+]) check(extractIntent(said).type !== 'clear_queue', `"${said}" does not clear it (${extractIntent(said).type})`);
 const opt = extractIntent('add option two to the queue');
 check(opt.type === 'select_option' && opt.index === 1 && opt.queue === 'add', '"add option two to the queue" picks and queues');
 
@@ -81,6 +92,7 @@ const hear = (said, ...others) => C.queueHearings(extractIntent(said), others.ma
 check(hear('add kesariya to the few', 'add kesariya to the queue').queue === 'add', 'one hearing of the queue is enough');
 check(hear('next', 'play kesariya next').queue === 'next', '"next" loses to "play kesariya next"');
 check(hear('pause', 'queue pause').type === 'pause', 'another command stays');
+check(hear('clear the few', 'clear the queue').type === 'clear_queue', '... also for clearing it');
 check(!hear('play kesariya', 'play kesari').queue, 'a play stays a play');
 
 // "queue X" heard as "kyon X" (real log, 2026-12-27), or a real "Kyon" song (user, 2026-12-28).
@@ -136,6 +148,19 @@ function make(o = {}) {
   check(s.q.remove(a.id) && names(s.q) === 'c* d b', 'a waiting song can be removed');
   await s.q.onSong(at('c', 0));
   check(names(s.q) === 'd b', 'a song leaves the list when it starts');
+
+  s = make();
+  check(JSON.stringify(s.q.clear()) === '{"removed":0,"kept":null}', 'an empty queue has nothing to clear');
+  s.q.take([song('x'), song('y')]); s.q.add(song('a')); s.q.add(song('b'));
+  check(s.q.clear().removed === 2 && names(s.q) === 'x y', 'clearing leaves what follows the queue');
+  s.q.add(song('a')); s.q.add(song('b')); s.q.add(song('c'));
+  let done = s.q.handOver();
+  check(s.q.clear().kept.name === 'a' && names(s.q) === 'a x y', '... and a song on its way to Spotify');
+  await done; s.q.add(song('d'));
+  let r = s.q.clear();
+  check(r.removed === 1 && r.kept.name === 'a' && names(s.q) === 'a* x y', '... or already there');
+  await s.q.onSong(at('a', 0));
+  check(names(s.q) === 'x y', '... which leaves when it starts');
 
   s = make();
   ['a', 'b', 'c', 'd'].forEach((n) => s.q.add(song(n)));

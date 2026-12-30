@@ -1008,7 +1008,9 @@
       fill($('afterList'), after, true);
       $('afterPart').classList.toggle('hidden', !after.length);
       if (focused >= 0) { const b = buttons(); (b[Math.min(focused, b.length - 1)] || $('upNextClose')).focus(); }
-      $('queueNote').textContent = items.length ? '' : 'Empty. Add a song above, or say \u201cIris, add Believer to the queue\u201d.';
+      const waits = items.some((t) => !t.sent);
+      $('queueClear').classList.toggle('hidden', !waits);
+      $('queueNote').textContent = waits ? '' : items.length ? 'Spotify has this one already, so it plays next.' : 'Empty. Add a song above, or say \u201cIris, add Believer to the queue\u201d.';
     }
     // Asked only while the panel is open: everybody shares one Spotify request limit.
     async function drawAfter() {
@@ -1082,6 +1084,10 @@
     $('queueFind').addEventListener('submit', (e) => { e.preventDefault(); find(); });
     $('dockQueue').addEventListener('click', () => setUpNext(!isOpen()));
     $('upNextClose').addEventListener('click', () => setUpNext(false));
+    $('queueClear').addEventListener('click', () => {
+      emit('iris:clearqueue');
+      $('upNextClose').focus({ preventScroll: true }); // the button is gone now
+    });
     $('diagBtn').addEventListener('click', () => setUpNext(false));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) setUpNext(false); });
     on('iris:queue', drawQueue);

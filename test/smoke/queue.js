@@ -218,6 +218,38 @@ module.exports = async function queue(browser, h) {
     await waitFor(async () => (await text(p, '#dockTitle')) === 'spotify:track:rest2', 5000);
     await say(p, 'iris next');
     check(await waitFor(() => p.evaluate(() => { const b = window.__plays[window.__plays.length - 1]; return b.uris && b.uris.includes('spotify:track:rest3') && !b.uris.includes('spotify:track:rest2'); }), 5000), `${T} after an artist's reordered songs come others, not the same again (${JSON.stringify(await p.evaluate(() => window.__plays[window.__plays.length - 1]))})`);
+    // Clearing it, with the button and by voice.
+    await p.evaluate(() => { SpotifyController.queueItems().forEach((i) => SpotifyController.queueRemove(i.id)); window.__player._ctx = 'spotify:album:x'; window.__player._play('spotify:track:one'); });
+    const clearShown = () => visible(p, '#queueClear');
+    check(!(await clearShown()), `${T} an empty queue has no "Clear"`);
+    await say(p, 'iris clear the queue');
+    check(await waitFor(async () => /already empty/.test(await text(p, '#phaseCaption'))), `${T} ... and Iris says it is empty`);
+    if (!(await visible(p, '#upNext'))) await p.click('#dockQueue');
+    const fill3 = () => p.evaluate(() => ['a', 'b', 'c'].forEach((n) => SpotifyController.queueAdd({ uri: `spotify:track:${n}`, name: n, artists: ['X'] })));
+    await fill3();
+    const [still, skips] = [await plays(p), (await calls(p)).filter((c) => c === 'nextTrack').length];
+    await sleep(300);
+    await shot(p, `${vp.tag}-clear`);
+    check(await p.evaluate(() => { const b = document.getElementById('queueClear').getBoundingClientRect(); return b.width >= 44 && b.height >= 44 && b.right <= innerWidth; }), `${T} "Clear" is big enough for a finger`);
+    await waitFor(async () => (await afters()) === 'rest1,rest2,rest3');
+    const follows = await afters();
+    await p.click('#queueClear');
+    check((await items(p)) === '' && (await names(p)) === '' && !(await clearShown()), `${T} "Clear" empties the queue`);
+    check(follows === 'rest1,rest2,rest3' && (await afters()) === follows, `${T} ... and leaves "After that" (${await afters()})`);
+    check(await p.evaluate(() => document.activeElement.id === 'upNextClose'), `${T} ... and the keyboard focus stays in the panel`);
+    await fill3();
+    await say(p, 'iris queue khali karo');
+    check(await waitFor(async () => (await items(p)) === '' && /Cleared the queue/.test(await text(p, '#phaseCaption'))), `${T} the voice clears it too`);
+    check((await text(p, '#dockQueue')) === 'Up next', `${T} ... and the count goes`);
+    check((await plays(p)) === still && (await calls(p)).filter((c) => c === 'nextTrack').length === skips, `${T} ... while the music goes on`);
+    // A song that Spotify has can't be taken back.
+    await fill3();
+    await p.evaluate(() => window.__player._set({ position: 200000 }));
+    check(await waitFor(() => p.evaluate(() => SpotifyController.queueItems()[0].sent)), `${T} near the end the first song is with Spotify`);
+    await say(p, 'iris clear the queue');
+    check(await waitFor(async () => (await items(p)) === 'a' && /a is already lined up/.test(await text(p, '#phaseCaption'))), `${T} then clearing keeps that one, and Iris says so`);
+    check(!(await clearShown()) && /Spotify has this one/.test(await text(p, '#queueNote')), `${T} ... and so does the panel`);
+    await shot(p, `${vp.tag}-clear-kept`);
     check(state.errors.length === 0, `${T} no page errors ${state.errors.join(' | ')}`);
     await ctx.close();
   }
