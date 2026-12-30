@@ -500,7 +500,10 @@ const VoiceControl = (() => {
       const w = findWake(t);
       if (w) return acceptWake(w) ? w.rest : '';
       const words = stripWakeResidue(tidy(t));
-      if (!soundsAlike(words, heard)) return '';
+      // "Volume" on-device, "volume full karo" online: a clear command around the same words is that
+      // command. It was dropped, and a song called VOLUME played.
+      const longer = isControl(words) && ` ${words} `.includes(` ${heard} `);
+      if (!longer && !soundsAlike(words, heard)) return '';
       return /^play /.test(heard) && !/^play /.test(words) ? `play ${words}` : words;
     }).filter(Boolean);
     return words.length ? words : null;

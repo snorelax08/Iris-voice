@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — "volume max" played a song (2026-12-31)
+
+- "Iris, volume max" could play a song called VOLUME. The online recognizer writes Hindi letters ("वॉल्यूम मैक्स"), and Iris spelled "मैक्स" as "maiks". It now reads "max", "maximum", "full" and the "to" in "set volume to 40" right. "Play Volume Maxx" is still a song.
+- When the on-device recognizer catches only "volume" and the online one a longer command ("volume full karo", "set volume to 40"), the longer one counts.
+- Tested by replaying the log's words. The real check is in `docs/MANUAL_CHECKS.md` "Volume max".
+
 ## Unreleased — clear the queue (2026-12-30)
 
 Tested with a stand-in Spotify only; the real one is in `docs/MANUAL_CHECKS.md` "Queue", 16 to 18.

@@ -570,6 +570,17 @@ const tick = () => new Promise((r) => setImmediate(r));
       ok(e.alts[0].includes('play my decd playlist'), 'no "decd" in ' + JSON.stringify(e.alts[0]));
     }
   });
+  await test('real log 2026-12-31: "volume max", on-device only "volume", online "वॉल्यूम मैक्स" -> volume 100, no song', async () => {
+    const { extractIntent } = require('../shared/intent');
+    for (const [hindi, value] of [['वॉल्यूम मैक्स', 100], ['वॉल्यूम मैक्सिमम', 100], ['वॉल्यूम फुल करो', 100], ['सेट वॉल्यूम टू मैक्स', 100], ['सेट वॉल्यूम टू 40', 40]]) {
+      const e = await both();
+      e.hear(e.main(), 'yeah iris iris'); e.advance(2000);
+      e.hear(e.main(), 'volume'); await tick(); e.advance(600); e.hear(e.ear(), hindi); await tick(); e.advance(3000); await tick();
+      eq(e.commands.length, 1, hindi);
+      const heard = extractIntent(e.commands[0]);
+      eq([heard.type, heard.value], ['volume_set', value], `${hindi} -> ${e.commands[0]}`);
+    }
+  });
   await test('real voice: gaana roko', async () => {
     for (const [device, hindi] of [['a iris canaroco', null], ['ires', 'इरिस गाना रोको'], ['a iris gana rupo', null], ['iris donna roku', null]]) {
       const e = await both();

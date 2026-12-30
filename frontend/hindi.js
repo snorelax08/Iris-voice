@@ -20,6 +20,8 @@ const IrisHindi = (() => {
     'माय': 'my', 'प्लेलिस्ट': 'playlist',
     // "Add this to the queue". Not "क्यू": it is also how "why" is written, in titles too.
     'ऐड': 'add', 'एड': 'add', 'दिस': 'this', 'आफ्टर': 'after', 'क्लियर': 'clear', 'एम्प्टी': 'empty',
+    // "Volume max" came out as "volume maiks" and played a song called VOLUME (real log, 2026-12-31).
+    'मैक्स': 'max', 'मैक्सिमम': 'maximum', 'फुल': 'full', 'टू': 'to',
     // "Show lyrics", "lyrics dikhao", "hide lyrics"
     'लिरिक्स': 'lyrics', 'लिरिक': 'lyrics', 'शो': 'show', 'हाइड': 'hide', 'ऑफ': 'off'
   };
