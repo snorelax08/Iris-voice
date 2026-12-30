@@ -297,3 +297,10 @@ Needs Spotify Premium. Play an album or a playlist first.
 | 5 | Say "Iris, repeat this song", then "Iris, repeat off". | The button follows both times. |
 | 6 | With the "1" on, queue a song and let the current one end. Then turn repeat off and let it end again. | First the same song plays again, then the queued one. |
 | 7 | Look at the row of buttons on the phone. | All buttons and the Spotify logo are in one row, easy to tap. |
+
+## Volume max (2026-12-31)
+
+| # | Do this | Pass when |
+|---|---|---|
+| 1 | With music on at about 50%, say "Iris, volume max", three times (lower it in between). | The volume goes to 100% each time and the song stays. The log shows `"type":"volume_set"`. |
+| 2 | Say "Iris, set volume to 40". | The volume goes to 40%. |
