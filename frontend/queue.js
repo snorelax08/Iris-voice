@@ -32,7 +32,7 @@
 
   function create({ send, lined, changed, past = () => {}, now = () => Date.now() }) {
     let items = [];     // [{ id, uri, name, artists, art, sent, after }]; those marked `after` come last; only the first one can be sent
-    let seen = null;    // the newest { uri, asked, position, duration, playing }
+    let seen = null;    // the newest { uri, asked, position, duration, playing, loop }; loop = this one song repeats
     let taken = null;   // { uris, last }: the "After that" songs that are in this list now, or were
     let nextId = 1;
     let sending = null;
@@ -138,7 +138,8 @@
     }
 
     function tick(hidden) {
-      if (!seen || !seen.playing || !seen.duration || !items.length || items[0].sent || now() - failedAt < RETRY_MS) return;
+      // A song that repeats has no next one, and a song given to Spotify can't be moved or removed.
+      if (!seen || !seen.playing || seen.loop || !seen.duration || !items.length || items[0].sent || now() - failedAt < RETRY_MS) return;
       if (seen.duration - seen.position <= (hidden ? LEAD_HIDDEN_MS : LEAD_MS)) handOver();
     }
 
@@ -160,7 +161,7 @@
       if (early >= 0) { // Spotify's own copy came first, as after a missed hand-over
         items.splice(early, 1);
         changed();
-      } else if (began && !ownTurn && taken && !items.some((x) => x.after) && [...taken.uris].some((uri) => is({ uri }))
+      } else if (began && !ownTurn && taken && !song.loop && !items.some((x) => x.after) && [...taken.uris].some((uri) => is({ uri }))
         // The same song again: only when it had ended, and not when the user started it over.
         && (!was || was.uri !== song.uri || was.position > was.duration - JUMP_MS)) {
         const { last } = taken;
