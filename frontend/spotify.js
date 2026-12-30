@@ -1045,6 +1045,7 @@ const SpotifyController = (() => {
     queueAdd: waiting.add,
     queueAddAll: waiting.addAll,
     queueRemove,
+    queueClear: waiting.clear,
     queueMove,
     queueItems: waiting.items,
     comingUp,

@@ -79,6 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
       play_song: "song_request",
       select_option: "song_selection",
       reject: "reject",
+      clear_queue: "queue",
       pause: "pause",
       resume: "resume",
       next: "next",
@@ -478,6 +479,16 @@ document.addEventListener('DOMContentLoaded', () => {
       alternatives
     });
   }
+
+  // -> what Iris says about it
+  function clearQueue() {
+    const { removed, kept } = SpotifyController.queueClear();
+    setPending([]); // else "no, not that one" would play the next match of a song that was queued
+    dlog(`Queue: cleared, ${removed} removed${kept ? `, "${kept.name}" is with Spotify already` : ''}`);
+    if (kept) return `${removed ? 'Cleared the rest. ' : ''}${kept.name} is already lined up on Spotify, so it plays next.`;
+    return removed ? 'Cleared the queue.' : 'Your queue is already empty.';
+  }
+  window.addEventListener('iris:clearqueue', clearQueue);
 
   function resolvedUi(detail) {
     try {
@@ -1058,6 +1069,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
           break;
         }
+
+        case 'clear_queue':
+          resolvedUi({ action: 'queued', message: clearQueue(), options: [], alternatives: [] });
+          break;
 
         case 'pause':
           await runControl(commandId, "pause", 'pause', undefined, seq);

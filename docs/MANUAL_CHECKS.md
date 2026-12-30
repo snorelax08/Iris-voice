@@ -267,6 +267,9 @@ Needs Spotify Premium. Play a song first, with more songs after it (an album or 
 | 13 | Tap the plus of your own playlist, then the play button of a public one. | The first adds its songs to the queue and the music goes on. The second plays. |
 | 14 | Play a playlist, open "Up next", and drag two songs in "After that". Say "Iris, next" a few times. | The songs play in your order, each once. |
 | 15 | Remove all but one song from "After that", then skip past that one. | The playlist goes on behind the songs that were listed, without repeating them. |
+| 16 | Queue three songs, open "Up next", and tap "Clear" beside "Your queue". | The queue is empty, "After that" is still there, and the music goes on. |
+| 17 | Queue three songs and say "Iris, clear the queue". Again with "Iris, queue khali karo". | Iris says "Cleared the queue." both times. |
+| 18 | Queue two songs, jump to the last 10 seconds of the current one, wait for "Queued on Spotify" in the debug info, and clear the queue. | Iris says that the first song is already lined up. Only that one plays, then the album goes on. |
 
 ## Live lyrics (2026-12-28)
 
