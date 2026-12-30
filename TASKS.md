@@ -1,5 +1,10 @@
 # TASKS.md — Iris Post-Audit Work
 
+## Repeat button (2026-12-30)
+
+- [x] Off, all, one song; by button and by voice (code + offline tests)
+- [ ] `docs/MANUAL_CHECKS.md` "Repeat" on the real account
+
 ## Live lyrics (2026-12-28)
 
 - [x] Lyrics that follow the song, with the eye reading along; "show lyrics" and "lyrics dikhao" (code + offline tests)
