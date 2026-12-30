@@ -262,9 +262,11 @@ input::-moz-range-thumb { width: 17px; height: 17px; border: 0; border-radius: 5
 
 .transport { display: flex; align-items: center; gap: 8px; margin: 10px 0 0 -11px; }
 .t-shuffle { --ico: var(--ico-shuffle); }
-.t-shuffle[aria-pressed="true"] { color: var(--accent); }
-.t-shuffle[aria-pressed="true"]::after { content: ""; position: absolute; bottom: 3px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: currentColor; }
-.t-shuffle[aria-busy="true"] { opacity: 0.5; }
+.t-repeat { --ico: var(--ico-repeat); }
+.t-repeat[data-mode="track"] { --ico: var(--ico-repeat-one); }
+.t-shuffle[aria-pressed="true"], .t-repeat:not([data-mode="off"]) { color: var(--accent); }
+.t-shuffle[aria-pressed="true"]::after, .t-repeat:not([data-mode="off"])::after { content: ""; position: absolute; bottom: 3px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: currentColor; }
+.t-shuffle[aria-busy="true"], .t-repeat[aria-busy="true"] { opacity: 0.5; }
 .t-prev { --ico: var(--ico-prev); }
 .t-next { --ico: var(--ico-next); }
 .t-vol { --ico: var(--ico-vol); display: none; }
@@ -275,7 +277,15 @@ input::-moz-range-thumb { width: 17px; height: 17px; border: 0; border-radius: 5
 .vol { display: flex; align-items: center; gap: 6px; margin-left: 4px; }
 .vol-ico { --ico: var(--ico-vol); position: static; flex: none; }
 .vol input { width: 96px; }
-.spotify { margin-left: auto; padding: 10px 0 10px 12px; }
+/* No room for the slider in the row of buttons (layout() in stage.js): a button shows it instead. */
+.dock.tight .t-btn:not(.t-play) { flex-shrink: 1; } /* narrower, but only where the row is full */
+.dock.tight .t-vol { display: grid; }
+.dock.tight .t-vol[aria-expanded="true"] { background: var(--wash); }
+.dock.tight .vol { display: none; position: absolute; left: 0; right: 0; bottom: 76px; height: 28px; margin: 0; background: var(--bg); }
+.dock.tight.vol-open .vol { display: flex; }
+.dock.tight.vol-open .seek-row { visibility: hidden; } /* the volume takes its place, so nothing moves */
+.dock.tight .vol input { flex: 1; }
+.spotify { flex: none; margin-left: auto; padding: 10px 0 10px 12px; }
 .spotify img { display: block; width: 86px; height: auto; }
 
 /* The way to the queue. In the song's row, because the row of player buttons is full on a phone. */
@@ -436,6 +446,8 @@ body.ambient.cursor-idle, body.ambient.cursor-idle * { cursor: none !important; 
   --ico-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   --ico-note: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l12-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='16' r='3'/%3E%3C/svg%3E");
   --ico-shuffle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7h3c5 0 6 10 11 10h4M3 17h3c1.600 0 2.800-1 3.800-2.300M13.200 9.300C14.200 8 15.400 7 17 7h4M18 4l3 3-3 3M18 14l3 3-3 3'/%3E%3C/svg%3E");
+  --ico-repeat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 18H7a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-5M15 15l-3 3 3 3'/%3E%3C/svg%3E");
+  --ico-repeat-one: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 18H7a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-5M15 15l-3 3 3 3M10.600 8.600 12.300 7.500v5'/%3E%3C/svg%3E");
   --ico-prev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 5v14L8 12zM5 5v14'/%3E%3C/svg%3E");
   --ico-next: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5v14l11-7zM19 5v14'/%3E%3C/svg%3E");
   --ico-play: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M7 4.500v15l12-7.500z'/%3E%3C/svg%3E");
@@ -469,12 +481,6 @@ body.ambient.cursor-idle, body.ambient.cursor-idle * { cursor: none !important; 
   .lyrics-btn { width: 44px; padding: 0 11px; gap: 24px; overflow: hidden; }
   .lyrics-btn::before { flex: none; }
   .transport { gap: 2px; margin-top: 2px; }
-  .t-vol { display: grid; }
-  .t-vol[aria-expanded="true"] { background: var(--wash); }
-  .vol { display: none; position: absolute; left: 0; right: 0; bottom: 76px; height: 28px; margin: 0; background: var(--bg); }
-  .dock.vol-open .vol { display: flex; }
-  .dock.vol-open .seek-row { visibility: hidden; } /* the volume takes its place, so nothing moves */
-  .vol input { flex: 1; }
   .choices { margin-top: 8px; }
   .choice { padding-top: 7px; padding-bottom: 7px; }
   .choices.others { margin-top: 10px; font-size: 16px; }
@@ -489,7 +495,6 @@ body.ambient.cursor-idle, body.ambient.cursor-idle * { cursor: none !important; 
   .share-music p { font-size: 15px; }
 }
 @media (max-width: 379px) {
-  .t-btn { width: 40px; }
   .t-play { width: 56px; height: 56px; margin: 0 2px; }
   .song { gap: 8px; }
   .lyrics-btn:not([hidden]) + .up-next-btn { gap: 6px; padding: 0 11px; font-size: 0; }
@@ -500,12 +505,11 @@ body.ambient.cursor-idle, body.ambient.cursor-idle * { cursor: none !important; 
 @media (max-width: 359px) { /* everything in one row, Spotify's logo at its smallest allowed size */
   .top-actions { margin-right: -6px; }
   .transport { gap: 0; }
-  .t-btn { width: 38px; }
   .t-play { width: 52px; height: 52px; }
   .spotify img { width: 70px; }
 }
 /* A page can't change the volume on an iPhone or iPad (flags.js sets the class). */
-.ios .t-vol, .ios .vol { display: none; }
+.ios .dock .t-vol, .ios .dock .vol { display: none; }
 /* Short and wide: a phone on its side. */
 @media (max-height: 520px) and (min-width: 760px) {
   :root { --side: 32px; --foot: 14px; }
@@ -517,6 +521,7 @@ body.ambient.cursor-idle, body.ambient.cursor-idle * { cursor: none !important; 
   .dock-artist { font-size: 19px; }
   .seek-row, .transport { margin-top: 2px; }
   .t-play { width: 52px; height: 52px; }
+  .dock.tight .vol { bottom: 54px; }
   .choices { margin-top: 6px; }
   .choice { grid-template-columns: 26px 40px 1fr; padding-top: 4px; padding-bottom: 4px; }
   .choice-num { font-size: 30px; }

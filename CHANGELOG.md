@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — repeat button (2026-12-30)
+
+Tested with a stand-in Spotify only. The real check is in `docs/MANUAL_CHECKS.md` "Repeat".
+
+- A repeat button beside "next", as in Spotify: off, repeat all, repeat this song (with a "1"), off. It shows what Spotify's player says, so "Iris, repeat this song" changes it too. The pictures to share have it as well.
+- More ways to say it: "repeat on", "put this song on repeat", "repeat everything", "turn repeat off", "stop repeat", "repeat hata do". They were song searches.
+- While one song repeats, the queue waits; it goes on when you skip or turn repeat off. Skipping the last song of a reordered "After that" while it repeats no longer gets stuck in that song.
+- Where the row of buttons has no room for the volume slider (small windows, a phone on its side), a volume button opens it, as on phones.
+
 ## Unreleased — live lyrics (2026-12-28)
 
 Tested with a stand-in Spotify and made-up lyrics; the search was also tried on the real LRCLIB. The real check is in `docs/MANUAL_CHECKS.md` "Live lyrics".

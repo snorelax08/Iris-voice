@@ -280,3 +280,17 @@ Needs Spotify Premium. Play a song first, with more songs after it (an album or 
 | 6 | Say "Iris, next". | The next song shows its name, then its own lyrics or "No lyrics found for this song." |
 | 7 | Say "Iris, lyrics band karo", then "Iris, lyrics dikhao". | They go and come back; the song plays on. |
 | 8 | The same on a phone, and with the full-screen eye. | Everything fits. The full-screen eye shows the line being sung. |
+
+## Repeat (2026-12-30)
+
+Needs Spotify Premium. Play an album or a playlist first.
+
+| # | Do this | Pass when |
+|---|---|---|
+| 1 | Tap the repeat button three times, slowly. | It lights up, then shows a "1", then goes out. |
+| 2 | With the "1" on, drag the bar near the end and wait. | The same song starts again. |
+| 3 | With the "1" on, press next. | The next song plays. The button shows what Spotify made of it (its own apps go to repeat all). |
+| 4 | Repeat all, on the last song of a short album; let it end. | The album starts again. |
+| 5 | Say "Iris, repeat this song", then "Iris, repeat off". | The button follows both times. |
+| 6 | With the "1" on, queue a song and let the current one end. Then turn repeat off and let it end again. | First the same song plays again, then the queued one. |
+| 7 | Look at the row of buttons on the phone. | All buttons and the Spotify logo are in one row, easy to tap. |

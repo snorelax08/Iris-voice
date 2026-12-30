@@ -181,6 +181,11 @@ const intentCases = [
   ['dusra nahin teesra wala', 'select_option'], ['are so movie wala gana chalao', 'clarify'], ['wala gana chalao', 'clarify'],
   ['pyaar nahi ishq wala', 'play_song'],
   ['repeat this playlist', 'repeat_context'], ['repeat this album', 'repeat_context'], ['repeat of', 'repeat_off'], ['chalo chaliye mindhal dobara', 'play_song'],
+  // The repeat button, 2026-12-30: these were song searches.
+  ['repeat on', 'repeat_track'], ['turn on repeat', 'repeat_track'], ['put this song on repeat', 'repeat_track'], ['keep repeating this song', 'repeat_track'],
+  ['isko repeat karo', 'repeat_track'], ['repeat all', 'repeat_context'], ['repeat everything', 'repeat_context'],
+  ['repeat off', 'repeat_off'], ['turn repeat off', 'repeat_off'], ['stop repeat', 'repeat_off'], ['repeat hata do', 'repeat_off'], ['repeat band karo', 'repeat_off'],
+  ['play repeat by j cole', 'play_song'], ['play on repeat', 'play_song'],
   // Phase 1 guards: titles that look like preferences or commands stay songs.
   ['play old town road', 'play_song'], ['play fast car', 'play_song'], ['play slow dancing in the dark', 'play_song'],
   ['play believer acoustic', 'play_song'], ['play kar do o sanam lucky ali ka', 'play_song'], ['muje hawayein wala song sunao', 'play_song'],

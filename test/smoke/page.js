@@ -121,8 +121,47 @@ module.exports = async function page(browser, h) {
       await p.click('#dockShuffle');
       await waitFor(async () => !(await p.getAttribute('#dockShuffle', 'aria-busy')), 8000);
       check((await pressed()) === 'true' && await toast(p, /did not change shuffle/), 'page: if Spotify ignores it, the button stays honest and says so');
+      await p.evaluate(() => { window.__stuck = false; });
+
+      const repeat = () => p.$eval('#dockRepeat', (b) => `${b.dataset.mode}, ${b.getAttribute('aria-label')}`);
+      const seen = [await repeat()];
+      for (const mode of ['context', 'track', 'off']) {
+        await p.click('#dockRepeat');
+        await waitFor(async () => (await repeat()).startsWith(mode));
+        await waitFor(async () => !(await p.getAttribute('#dockRepeat', 'aria-busy')));
+        seen.push(await repeat());
+      }
+      check(seen.join(' | ') === 'off, Repeat: off | context, Repeat: all | track, Repeat: one song | off, Repeat: off', `page: the repeat button goes off, all, one song, off (${seen.join(' | ')})`);
+      await say(p, 'iris repeat this song');
+      check(await waitFor(async () => (await repeat()).startsWith('track')), 'page: "Iris, repeat this song" lights the same button');
+      await say(p, 'iris repeat off');
+      check(await waitFor(async () => (await repeat()).startsWith('off')), 'page: and "repeat off" puts it out');
+      await p.evaluate(() => { window.__stuck = true; });
+      await p.click('#dockRepeat');
+      await waitFor(async () => !(await p.getAttribute('#dockRepeat', 'aria-busy')), 8000);
+      check((await repeat()).startsWith('off') && await toast(p, /did not change repeat/), 'page: if Spotify ignores repeat, the button stays honest and says so');
       check(state.errors.length === 0, `page: player, no errors ${state.errors.join(' | ')}`);
       await ctx.close();
+    },
+    // ---- all six buttons and the logo in one row, on every width
+    async () => {
+      for (const [w, hgt, ios] of [[320, 568, true], [320, 568], [360, 640], [390, 844], [390, 844, true], [430, 932], [844, 390], [1024, 640], [1440, 900]]) {
+        const { page: p, ctx } = await open({ viewport: { width: w, height: hgt } });
+        if (ios) await p.evaluate(() => document.documentElement.classList.add('ios'));
+        await play(p);
+        await p.evaluate(() => window.__player._set({ shuffle: true, repeat_mode: 2 }));
+        await sleep(900);
+        const m = await p.$$eval('.transport > *', (l) => l.map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => [Math.round(r.left), Math.round(r.right), Math.round(r.width)]));
+        const apart = m.every((r, i) => !i || r[0] >= m[i - 1][1] - 1);
+        check(apart && m[m.length - 1][1] <= (await p.$eval('.seek-row', (e) => e.getBoundingClientRect().right)) + 1 && m.every((r) => r[2] >= 30) && (await p.$eval('.spotify img', (e) => e.getBoundingClientRect().right)) <= m[m.length - 1][1] + 1, `page: the player buttons fit at ${w}x${hgt}${ios ? ' (iPhone)' : ''} (${m.map((r) => r[2])})`);
+        if (!ios) {
+          const slider = () => p.$eval('#dockVol', (e) => e.getBoundingClientRect().width);
+          if (!(await slider())) await p.click('#dockVolBtn');
+          check((await slider()) >= 90, `page: ... and the volume can be changed (${Math.round(await slider())}px)`);
+        }
+        await shot(p, `repeat-${w}x${hgt}${ios ? '-ios' : ''}`);
+        await ctx.close();
+      }
     },
     // ---- log out
     async () => {

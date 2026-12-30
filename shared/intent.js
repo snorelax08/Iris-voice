@@ -189,11 +189,11 @@
   // Phase 1: shuffle / repeat (parsed only; executed from Phase 3).
   const SHUFFLE_ON = /^(shuffle|shuffle on|shuffle it|shuffle mode on|turn on shuffle|turn shuffle on|enable shuffle|shuffle chalu|shuffle on karo|shuffle the (songs|playlist|queue))$/;
   const SHUFFLE_OFF = /^(shuffle off|turn off shuffle|turn shuffle off|disable shuffle|stop shuffling|stop shuffle|no shuffle|no more shuffle|shuffle band|shuffle hatao|shuffle mode off)$/;
-  const REPEAT_TRACK = /^(repeat|repeat it|repeat one|repeat this|repeat (this|the|ye|yeh) (song|track|gaana|one)|loop (this|the|it)( song| track)?|(ye|yeh|is|iss) (gaana|gaane|song|track)( ko)? (repeat|loop)( pe| par| mein)?( daal| laga| rakh| rakho| daalo| lagao)?( do)?)$/;
+  const REPEAT_TRACK = /^(repeat|repeat it|repeat one|repeat this|repeat (this|the|ye|yeh) (song|track|gaana|one)|(repeat|loop) (mode )?on|(turn on|enable) (repeat|loop)|turn (repeat|loop) on|repeat (one |current |the current )?song|keep repeating( this)?( song)?|(put|play|keep) (this|it)( song| track)? on (repeat|loop)|isko (repeat|loop) karo|loop (this|the|it)( song| track)?|(ye|yeh|is|iss) (gaana|gaane|song|track)( ko)? (repeat|loop)( pe| par| mein)?( daal| laga| rakh| rakho| daalo| lagao)?( do)?)$/;
   // Real-account check: "repeat this playlist" was missing ("this"/"ye"), and Chrome wrote
   // "repeat off" as "repeat of"; both became song searches.
-  const REPEAT_CONTEXT = /^((repeat|loop) (the |this |ye |yeh |my )?(whole |entire |full )?(playlist|album|queue)|repeat all|loop all|(playlist|album) (repeat|loop)( karo| pe daal do)?)$/;
-  const REPEAT_OFF = /^(repeat off|repeat of|turn of repeat|turn off repeat|stop repeating|no repeat|repeat band|repeat hatao|loop off|stop looping|turn off loop)$/;
+  const REPEAT_CONTEXT = /^((repeat|loop) (the |this |ye |yeh |my )?(whole |entire |full )?(playlist|album|queue)|(repeat|loop) (all|everything|all songs)|(playlist|album) (repeat|loop)( karo| pe daal do)?)$/;
+  const REPEAT_OFF = /^((repeat|loop) (mode )?(off|of|band|hatao|hata do)|turn (off|of) (repeat|loop)|turn (repeat|loop) (off|of)|(stop|disable|cancel|no) (repeat|loop)|stop repeating|stop looping)$/;
 
   // ------------------------------------------------------------------ volume
 

@@ -169,6 +169,8 @@ window.IrisShare = (() => {
     g.fill();
     button($('dockPlay').classList.contains('is-playing') ? 'pause' : 'play', SIDE + 316, 84, bg);
     button('next', SIDE + 472, 68);
+    const repeat = $('dockRepeat').dataset.mode;
+    button(repeat === 'track' ? 'repeat-one' : 'repeat', SIDE + 602, 68, repeat === 'off' ? ink : accent);
     if (logo) g.drawImage(logo, f.w - SIDE - 240, mid - 33, 240, 66);
 
     const y = mid - 140;
