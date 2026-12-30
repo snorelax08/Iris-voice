@@ -19,7 +19,7 @@ const IrisHindi = (() => {
     // (real log, 2026-12-27). Not "माई", which is in song titles ("Mayi Ri").
     'माय': 'my', 'प्लेलिस्ट': 'playlist',
     // "Add this to the queue". Not "क्यू": it is also how "why" is written, in titles too.
-    'ऐड': 'add', 'एड': 'add', 'दिस': 'this', 'आफ्टर': 'after',
+    'ऐड': 'add', 'एड': 'add', 'दिस': 'this', 'आफ्टर': 'after', 'क्लियर': 'clear', 'एम्प्टी': 'empty',
     // "Show lyrics", "lyrics dikhao", "hide lyrics"
     'लिरिक्स': 'lyrics', 'लिरिक': 'lyrics', 'शो': 'show', 'हाइड': 'hide', 'ऑफ': 'off'
   };

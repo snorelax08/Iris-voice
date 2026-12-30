@@ -349,6 +349,10 @@ body.ambient.cursor-idle, body.ambient.cursor-idle * { cursor: none !important; 
 .drawer h3 { margin: 24px 0 6px; font-size: 18px; font-weight: 700; }
 .drawer-note { color: var(--soft); }
 /* Up next */
+.q-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 12px; }
+.q-head h3 { margin: 0; }
+.q-clear { min-width: 44px; height: 44px; padding: 0 4px; border: 0; background: none; color: var(--soft); font: inherit; font-size: 17px; cursor: pointer; }
+.q-clear:hover { color: var(--ink); }
 .q-list { margin: 0; padding: 0; list-style: none; }
 .q-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; column-gap: 16px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
 .q-row .choice-art { grid-row: 1 / 3; }

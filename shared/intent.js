@@ -24,11 +24,12 @@
  *   IDENTIFY_BY_LYRICS, REFINE_CURRENT_DISCOVERY, CLARIFY_REQUEST,
  *   PAUSE, RESUME, NEXT_TRACK, PREVIOUS_TRACK, RESTART_TRACK,
  *   SET_VOLUME, INCREASE_VOLUME, DECREASE_VOLUME, MUTE, UNMUTE,
- *   SELECT_OPTION, REJECT, UNKNOWN
+ *   SELECT_OPTION, REJECT, CLEAR_QUEUE, UNKNOWN
  *
  * QUEUE: a song request that must not start now ("add Kesariya to the queue", "play this
  * next") is the same `play_song` intent with `queue: 'add' | 'next'` on it. `query` is only
  * the song. "Add option two to the queue" is a `select_option` with `queue`.
+ * "Clear the queue" is its own `clear_queue`.
  * `maybeQueue` is the song when the first word may be a misheard "queue".
  *
  * DESIGN RULES
@@ -291,9 +292,24 @@
   const QUEUE_SKIP = /^(?:(?:skip|go|move)(?: on)? to )?(?:the )?next(?: song| one| track)?$|^(?:skip|agla|agla gaana|agla gana)$/;
   const QUEUE_ASK = new RegExp('^(?:me |mein |men |main )?(?:(?:whats|what is|what|whos|which|show|show me|see|open|clear|empty|delete|khali|khaali|saaf)(?: is| all)?|' +
     '(?:kya|kaun sa|kaunsa|kaun|konsa|kitne)(?: kya)?(?: gaana| gaane| gane| songs?)?|(?:what|which|how many) (?:songs?|tracks?|music)(?: is| are| do i have| i have)?)' + DO_HI);
-  const QUEUE_ITSELF = /^(?:show|show me|open|see|clear|empty|delete|whats in) (?:the |my )?(?:queue|up next)$/;
-  // -> { song, queue: 'add' | 'next' }, { ask: true }, { skip: true } or null. song '' = the one playing.
+  const QUEUE_ITSELF = /^(?:show|show me|open|see|whats in) (?:the |my )?(?:queue|up next)$/;
+  // It can't be undone, so only whole requests count: "queue Clear", "add Empty to the queue" and
+  // "queue khali hai?" clear nothing.
+  const EMPTY_HI = '(?:khali|khaali|saaf|saf|saph|clear|empty|delete|remove) (?:karo|kar do|kardo|kar dena|kar de|kar|kr do|krdo)';
+  const TAKE_HI = '(?:(?:hata|nikal|uda) (?:do|de|dena)|hatao|nikalo|udao)';
+  const ALL_HI = '(?:sab|sabhi|saare|sare|saara|sara|saari|sari|puri|poori|pura|poora)(?: kuch)?(?: (?:gaane|gane|gaana|gana|songs?))?';
+  const WHOSE_HI = '(?:' + THE + '|meri |mera |apni )?(?:' + ALL_HI + ' )?';
+  const PART_HI = '(?: (?:ko|se|ke|ki|me se|mein se))?(?: ' + ALL_HI + ')?';
+  const QUEUE_CLEAR = [
+    new RegExp('^(?:clear|empty|delete|remove|reset|wipe)(?: out)? (?:(?:everything|all(?: of)?(?: the)?(?: songs| tracks)?|(?:the )?(?:whole|entire|full))(?: (?:from|in|out of))? )?(?:' + THE + ')?(?:(?:whole|entire|full) )?' + Q + '$'),
+    new RegExp('^' + WHOSE_HI + '(?:' + Q + '|kyon|kyo)' + PART_HI + ' ' + EMPTY_HI + '$'),
+    // "Kyu hata do" can be "why remove it", so here only the real word.
+    new RegExp('^' + WHOSE_HI + '(?:queue|q|cue|up next)' + PART_HI + ' ' + TAKE_HI + '$'),
+    new RegExp('^(?:khali|khaali|saaf|clear) (?:karo|kar do|kardo) (?:' + THE + ')?' + Q + '$')
+  ];
+  // -> { song, queue: 'add' | 'next' }, { ask: true }, { skip: true }, { clear: true } or null. song '' = the one playing.
   function queueRequest(t) {
+    if (QUEUE_CLEAR.some((p) => p.test(t))) return { clear: true };
     if (QUEUE_ITSELF.test(t)) return { ask: true };
     const front = t.match(QUEUE_FRONT);
     if (front) return { song: front[1], queue: 'next' };
@@ -761,7 +777,8 @@
     if (!control(t) && !control(commandCore(canonSpell(t)))) {
       const q = queueRequest(t);
       if (q && q.skip) return control('next');
-      if (q && q.ask) return clarify('Your queue is under \u201cUp next\u201d. You can see and change it there.');
+      if (q && q.clear) return out({ type: 'clear_queue', intent: 'CLEAR_QUEUE', confidence: 0.95 });
+      if (q && q.ask) return clarify('Your queue is under \u201cUp next\u201d. You can see, change and clear it there.');
       if (q) return queued(q);
     }
 
