@@ -151,8 +151,9 @@ module.exports = async function queue(browser, h) {
     // The last song that was moved, then Spotify's list goes on behind the songs that played.
     await say(p, 'iris next');
     check(await waitFor(async () => (await text(p, '#dockTitle')) === 'spotify:track:rest2' && (await items(p)) === '', 5000), `${T} what follows plays in the new order`);
+    await p.evaluate(() => window.__player._set({ repeat_mode: 2 })); // skipping a song on repeat must not get stuck in it
     await say(p, 'iris next');
-    check(await waitFor(() => p.evaluate(() => { const b = window.__plays[window.__plays.length - 1]; return b.offset && b.offset.uri === 'spotify:track:rest2' && b.position_ms === 179500; }), 5000), `${T} then Spotify goes on after them`);
+    check(await waitFor(() => p.evaluate(() => { const b = window.__plays[window.__plays.length - 1]; return window.__player.state.repeat_mode === 1 && b.offset && b.offset.uri === 'spotify:track:rest2' && b.position_ms === 179500; }), 5000), `${T} then Spotify goes on after them`);
 
     // Another song in between: the queue waits, and goes on after it.
     for (const n of ['stronger next', 'iris next']) { await say(p, `iris play ${n}`); if (n[0] === 's') { await waitFor(() => p.$('#choices .choice-num')); await say(p, 'iris option one'); } await sleep(200); }

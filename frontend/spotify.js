@@ -62,7 +62,7 @@ const SpotifyController = (() => {
       return list && list.some((t) => t.uri === uri);
     },
     changed: () => { try { window.dispatchEvent(new CustomEvent('iris:queue')); } catch (e) { /* ignore */ } },
-    past: (last) => { if (!lastState || lastState.repeat_mode !== 2) playBehind(last, wanted); }
+    past: (last) => { playBehind(last, wanted); }
   });
   let coming = [];           // the newest "After that" songs, for when the user moves one
   let takenFrom = null;      // { body: the play request (context or uris) that they came from, uris: theirs }
@@ -201,7 +201,8 @@ const SpotifyController = (() => {
         lastState = state;
         lastSong = {
           uri: t.uri, asked: (linked && linked.uri) || t.uri, context: t.contextUri,
-          position: state.position || 0, duration: state.duration || 0, playing: !state.paused
+          position: state.position || 0, duration: state.duration || 0, playing: !state.paused,
+          loop: state.repeat_mode === 2
         };
         lost = null;
         if (!state.paused) needsTap = false;
@@ -681,6 +682,10 @@ const SpotifyController = (() => {
     if (!waiting.size() && !skipping) {
       const last = waiting.tail();
       if (last) waiting.release();
+      if (last && lastSong && lastSong.loop) { // playBehind starts `last` near its end, and it would repeat for ever
+        await setRepeat('context'); // what Spotify's own apps do when you skip a repeating song
+        await until(() => !lastSong.loop, 1500);
+      }
       return (last && (await playBehind(last, wanted))) || skip();
     }
     // One at a time: two quick skips must pass two waiting songs, not the same one twice.

@@ -225,7 +225,9 @@
     e.width = e.height = `${size}px`;
     const col = $('col');
     const side = col.offsetLeft;
-    col.style.width = `${phone ? W - side * 2 : Math.max(330, Math.min(g.x - g.R * 1.03 - side, 900))}px`;
+    const width = phone ? W - side * 2 : Math.max(330, Math.min(g.x - g.R * 1.03 - side, 900));
+    col.style.width = `${width}px`;
+    $('dock').classList.toggle('tight', phone || width < 516); // the buttons, the volume slider and Spotify's logo need 516px
     const top = phone ? g.y + g.R * 0.92 : Math.min(92, H * 0.14);
     if (singing) { // the lyrics get all the height that is left
       const box = $('lyrics');
@@ -563,10 +565,14 @@
     }).then(() => colours).then(apply).catch((err) => warn('song', err));
   }
 
+  // By the SDK's repeat_mode, which is also the order of the button.
+  const REPEATS = [['off', 'off', 'Repeat is off'], ['context', 'all', 'Repeating all'], ['track', 'one song', 'Repeating this song']];
+
   on('akon:state', (st) => {
     const track = st.track_window && st.track_window.current_track;
     const key = track ? track.uri || track.name : null;
-    const before = [S.playing, $('dockShuffle').getAttribute('aria-pressed') === 'true', prog.pos + (S.playing ? performance.now() - prog.at : 0)];
+    const repeat = REPEATS[st.repeat_mode] || REPEATS[0];
+    const before = [S.playing, $('dockShuffle').getAttribute('aria-pressed') === 'true', prog.pos + (S.playing ? performance.now() - prog.at : 0), $('dockRepeat').dataset.mode];
     S.playing = !!track && !st.paused;
     const sameSong = key === S.trackKey;
     $('dockTitle').textContent = track ? track.name : 'Nothing playing';
@@ -582,13 +588,16 @@
     const shuffle = $('dockShuffle');
     shuffle.setAttribute('aria-pressed', String(!!st.shuffle));
     shuffle.title = st.shuffle ? 'Shuffle is on' : 'Shuffle is off';
+    $('dockRepeat').dataset.mode = repeat[0];
+    $('dockRepeat').setAttribute('aria-label', `Repeat: ${repeat[1]}`);
+    $('dockRepeat').title = repeat[2];
     prog.pos = Number(st.position) || 0;
     prog.dur = Number(st.duration) || 0;
     prog.at = performance.now();
     renderProgress();
     render();
-    // The picture to share shows the buttons and the time, so a pause, shuffle or jump by voice changes it too.
-    if (sameSong && window.IrisShare && (before[0] !== S.playing || before[1] !== !!st.shuffle || Math.abs(before[2] - prog.pos) > 3000)) window.IrisShare.refresh();
+    // The picture to share shows the buttons and the time, so a pause, shuffle, repeat or jump by voice changes it too.
+    if (sameSong && window.IrisShare && (before[0] !== S.playing || before[1] !== !!st.shuffle || before[3] !== repeat[0] || Math.abs(before[2] - prog.pos) > 3000)) window.IrisShare.refresh();
     if (track && !volInit) initVol();
   });
 
@@ -603,14 +612,17 @@
     bind('dockPlay', () => call(S.playing ? 'pause' : 'resume'));
     bind('dockNext', () => { Eye.look = 'right'; setTimeout(() => { if (Eye.look === 'right') Eye.look = null; }, 700); call('nextTrack'); });
     bind('dockPrev', () => { Eye.look = 'left'; setTimeout(() => { if (Eye.look === 'left') Eye.look = null; }, 700); call('previousTrack'); });
-    bind('dockShuffle', async (b) => {
+    const change = async (b, kind, arg) => {
       if (b.getAttribute('aria-busy') === 'true') return;
       b.setAttribute('aria-busy', 'true');
       // The button itself only changes when Spotify's own state says so (akon:state above).
-      const r = await call('control', 'shuffle', b.getAttribute('aria-pressed') !== 'true');
+      const r = await call('control', kind, arg);
       b.removeAttribute('aria-busy');
-      if ((!r || !r.ok || r.verified === false) && window.showToast) window.showToast('Spotify did not change shuffle. Try again.', 'warn');
-    });
+      if ((!r || !r.ok || r.verified === false) && window.showToast) window.showToast(`Spotify did not change ${kind}. Try again.`, 'warn');
+    };
+    bind('dockShuffle', (b) => change(b, 'shuffle', b.getAttribute('aria-pressed') !== 'true'));
+    // Off, all, one song, off: Spotify's own order.
+    bind('dockRepeat', (b) => change(b, 'repeat', REPEATS[(REPEATS.findIndex((r) => r[0] === b.dataset.mode) + 1) % 3][0]));
     bind('dockVolBtn', (b) => {
       const open = $('dock').classList.toggle('vol-open');
       b.setAttribute('aria-expanded', String(open));
@@ -902,7 +914,7 @@
   feature('upNext', () => {
     const panel = $('upNext');
     let asked = 0;
-    let song = null; // the song and shuffle state that "After that" was asked for
+    let song = null; // the song, shuffle and repeat state that "After that" was asked for
     let timer = null;
     const isOpen = () => panel.classList.contains('open');
 
@@ -1093,7 +1105,7 @@
     on('iris:queue', drawQueue);
     on('akon:state', (st) => {
       const t = st.track_window && st.track_window.current_track;
-      const key = `${t && t.uri} ${st.shuffle}`;
+      const key = `${t && t.uri} ${st.shuffle} ${st.repeat_mode}`;
       if (key === song) return;
       song = key;
       clearTimeout(timer);

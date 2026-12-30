@@ -260,6 +260,22 @@ function make(o = {}) {
   s.q.progress(191000); await settle();
   check(s.sent.length === 2 && names(s.q) === 'a*', '... and is offered again later');
 
+  // One song on repeat: the queue waits until the user skips or turns repeat off.
+  s = aft();
+  s.q.add(song('a'));
+  await s.q.onSong(at('now', 190000, { loop: true })); s.q.progress(199000); await settle();
+  check(!s.sent.length && s.q.remove(s.id('a')), 'nothing goes to Spotify while one song repeats');
+  s.q.add(song('b'));
+  await s.q.onSong(at('now', 190000)); await settle();
+  check(names(s.q) === 'b*', '... and it goes once repeat is off');
+  s = aft();
+  await s.q.onSong(at('now', 1000));
+  s.q.take([long('c')]);
+  await s.q.handOver(); await s.q.onSong(at('c', 0));
+  jumps.length = 0;
+  await s.q.onSong(at('c', 199000, { loop: true })); await s.q.onSong(at('c', 0, { loop: true }));
+  check(!jumps.length && s.q.tail().name === 'c', 'the last "After that" song can repeat, and what follows it is not forgotten');
+
   s = make();
   s.q.add(song('a'));
   await s.q.onSong(at('now', 130000), true); await settle();
