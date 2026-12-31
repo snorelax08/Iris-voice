@@ -299,7 +299,7 @@ The first number is the fairer one. One of its 58 was a sentence Iris was delibe
 | Pause, next, volume, shuffle, repeat | Checked |
 | Queueing songs, and the "Up next" list | Not checked yet |
 | Live lyrics | Not checked yet |
-| The mini player | Not checked yet |
+| The mini player, and the player on phones | Not checked yet |
 | Follow-up questions | Checked |
 | Waking up and taking commands over music | Checked with one person's voice, in one room |
 | Mood, genre and activity requests | Partly checked |
@@ -327,7 +327,7 @@ Plain JavaScript, HTML and CSS · Node.js and Express · the browser's Web Speec
 | `frontend/lyrics.js` | The live lyrics |
 | `frontend/eye.js`, `palette.js`, `stage.js`, `iris.js` | The eye, the colours and the page |
 | `frontend/share.js` | The picture for stories and posts |
-| `frontend/widget.js` | The mini player that stays on top |
+| `frontend/widget.js` | The mini player that stays on top, and the full-screen player on phones |
 | `frontend/flags.js` | Switches for turning features on and off |
 | `backend/auth.js` | Spotify sign-in |
 | `backend/music/` | Song search, scoring, playlists, moods and lyrics |

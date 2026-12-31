@@ -83,6 +83,11 @@ and it stops when the music stops. The sleeve uses JetBrains Mono, the other two
 The label cuts the cover round, which Spotify's design rules don't allow. The owner chose it. The folder also shows
 the cover whole, and every look shows Spotify's logo.
 
+On phones, where no such window exists, the same parts fill the page (`.full`), upright at 352 x 590 or on their side
+at 704 x 320, scaled to the screen. The rules there: near black, one card for the record, words in the same place in
+every look, and the song's accent colour only on what moves. The cover stands whole on the sleeve and on the folder.
+Movement always says something: the record out and turning, or the arm on it, means playing.
+
 ## Menu and sharing
 
 The last button in the bar is a small iris in the song's colours. Its menu and the shared picture open like

@@ -1,10 +1,14 @@
 /**
  * Iris mini player (flag: widget): a small window for playback that stays on top of other windows.
  *
- * It uses Document Picture-in-Picture (Chrome and Edge on a computer; elsewhere the button never
+ * It uses Document Picture-in-Picture (Chrome and Edge on a computer; elsewhere its button never
  * shows). The tab stays the one that plays. This window only copies what the page already shows and
  * presses the page's own buttons, so there is no second player here. Chrome opens it only after a
  * click and closes it with the tab.
+ *
+ * Where the browser has no such window (every phone), the same parts fill the page instead: dark, larger,
+ * opened from the menu, by a tap on the cover, or by the first song at "/?player". The page's own buttons still
+ * do the work.
  *
  * Three looks, one set of parts: the sleeve, the folder and the turntable. stage.css places the parts
  * in a fixed size, and fit() scales that size to the window. The choice is kept in this browser.
@@ -15,10 +19,11 @@ window.IrisWidget = (() => {
   const pip = window.documentPictureInPicture;
   let win = null;
   const api = { isOpen: () => !!win };
-  if (!btn || !pip || (window.IRIS_FLAGS || {}).widget === false) return api;
+  if (!btn || (window.IRIS_FLAGS || {}).widget === false) return api;
 
   const KEY = 'iris.widget';
   const LOOKS = { sleeve: [320, 386], folder: [380, 300], table: [320, 416] };
+  const FULL = { tall: [352, 590], wide: [704, 320] }; // on a phone: upright and on its side, the same for every look
   const NAMES = Object.keys(LOOKS);
   let look = NAMES[0];
   try { if (LOOKS[localStorage.getItem(KEY)]) look = localStorage.getItem(KEY); } catch (e) { /* private window */ }
@@ -57,6 +62,7 @@ window.IrisWidget = (() => {
       <button class="w-switch" type="button" tabindex="-1" aria-hidden="true" title="Start or stop"></button>
       <input class="w-vol" type="range" min="0" max="100" step="1" aria-label="Volume" title="Volume" />
       <a class="spotify" target="_blank" rel="noopener" aria-label="Open this song on Spotify"><img src="${new URL('spotify-logo.png', location.href)}" width="86" height="24" alt="Spotify" /></a>
+      <button class="w-close icon-btn" type="button">Close the player</button>
       <button class="w-look" type="button" aria-label="Change the look" title="Change the look"></button>
     </main>`;
 
@@ -68,7 +74,53 @@ window.IrisWidget = (() => {
       if (window.showToast) window.showToast('The mini player could not open. Try again.', 'error', 4500);
       return;
     }
-    build(win);
+    const doc = win.document;
+    doc.documentElement.lang = 'en';
+    doc.title = 'Iris';
+    // The page's own style sheet, copied: nothing to wait for, so no flash of a bare window.
+    const style = doc.createElement('style');
+    style.textContent = [...document.styleSheets].flatMap((sheet) => {
+      try { return [...sheet.cssRules].map((r) => r.cssText); } catch (e) { return []; } // another site's sheet
+    }).join('\n');
+    doc.head.append(style);
+    doc.body.classList.add('widget');
+    build(win, doc.body, false);
+  }
+
+  // ---- in the page, over everything but the short messages (toasts)
+  let sheet = null;
+  function openPage() {
+    if (sheet) return;
+    const from = document.activeElement;
+    const rest = [...document.body.children].filter((el) => !el.matches('script, .toasts') && !el.inert);
+    sheet = document.createElement('div');
+    sheet.className = 'player';
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-label', 'Player');
+    document.body.append(sheet);
+    rest.forEach((el) => { el.inert = true; }); // behind the player: no taps, no Tab key
+    document.body.classList.add('player-open');
+    const stop = build(window, sheet, true);
+    const close = () => {
+      if (!sheet) return;
+      stop();
+      document.removeEventListener('keydown', escape, true);
+      watch.disconnect();
+      sheet.remove();
+      sheet = null;
+      rest.forEach((el) => { el.inert = false; });
+      document.body.classList.remove('player-open');
+      if (from && from.focus) from.focus({ preventScroll: true });
+    };
+    // Iris has a question, or the account is gone: the page has to be seen.
+    const watch = new MutationObserver(() => { if (document.body.matches('.has-choices, :not(.signed-in)')) close(); });
+    watch.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    sheet.querySelector('.w-close').addEventListener('click', close);
+    // On the document: after a tap nothing in the player has the focus.
+    const escape = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    document.addEventListener('keydown', escape, true);
+    sheet.querySelector('.w-close').focus({ preventScroll: true });
   }
 
   // ---- the parts CSS can't draw: grooves and light on the record, brushed metal
@@ -98,18 +150,18 @@ window.IrisWidget = (() => {
     g.strokeStyle = 'rgba(255,255,255,0.2)';
     g.stroke();
   }
-  function drawDeck(canvas) {
+  function drawDeck(canvas, dark) {
     const g = canvas.getContext('2d');
     g.scale(3, 3);
     const metal = g.createLinearGradient(0, 0, 320, 300);
-    ['#c6cdd2', '#abb4ba', '#bcc4c9', '#99a2a9'].forEach((c, i) => metal.addColorStop(i / 3, c));
+    (dark ? ['#2b2d32', '#1b1c20', '#232529', '#131417'] : ['#c6cdd2', '#abb4ba', '#bcc4c9', '#99a2a9']).forEach((c, i) => metal.addColorStop(i / 3, c));
     g.fillStyle = metal;
     g.fillRect(0, 0, 320, 300);
     for (let i = 0; i < 2600; i++) { // brushed: many faint short lines, all the same way
-      g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '40,50,60'},${Math.random() * 0.09})`;
+      g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '40,50,60'},${Math.random() * (dark ? 0.03 : 0.09)})`;
       g.fillRect(Math.random() * 360 - 40, Math.random() * 300, 20 + Math.random() * 90, 0.5);
     }
-    [[125, '#7b848b'], [122, '#e3e7ea'], [118, '#8a939a'], [115, '#303337']].forEach(([r, c]) => { g.beginPath(); g.arc(146, 138, r, 0, 7); g.fillStyle = c; g.fill(); });
+    (dark ? [[125, '#08080a'], [123, '#4a4d54'], [121, '#17181b'], [115, '#060607']] : [[125, '#7b848b'], [122, '#e3e7ea'], [118, '#8a939a'], [115, '#303337']]).forEach(([r, c]) => { g.beginPath(); g.arc(146, 138, r, 0, 7); g.fillStyle = c; g.fill(); });
   }
 
   // The arm's angle for a place in the song (0 to 1; null = beside the record). The needle is 212 px
@@ -126,33 +178,28 @@ window.IrisWidget = (() => {
     return ((toMiddle - off - Math.atan2(197, -9)) * 180) / Math.PI;
   }
 
-  function build(w) {
-    const doc = w.document;
-    doc.documentElement.lang = 'en';
-    doc.title = 'Iris';
-    // The page's own style sheet, copied: nothing to wait for, so no flash of a bare window.
-    const style = doc.createElement('style');
-    style.textContent = [...document.styleSheets].flatMap((sheet) => {
-      try { return [...sheet.cssRules].map((r) => r.cssText); } catch (e) { return []; } // another site's sheet
-    }).join('\n');
-    doc.head.append(style);
-    doc.body.innerHTML = HTML;
-    const q = (sel) => doc.querySelector(sel);
+  // Fills `host` with the player and keeps it in step with the page. Returns what stops it.
+  function build(w, host, full) {
+    const doc = host.ownerDocument;
+    host.innerHTML = HTML;
+    const q = (sel) => host.querySelector(sel);
     const root = q('.w');
     const seek = q('.w-seek');
     const vol = q('.w-vol');
     let dragging = false;
     let turning = false; // the volume
     drawRecord(q('.w-disc'));
-    drawDeck(q('.w-deck'));
+    drawDeck(q('.w-deck'), full);
+    root.classList.toggle('full', full);
+    if (!full) q('.w-close').remove();
 
     // ---- what the page says
     const text = (sel, t) => { const el = q(sel); if (el.textContent !== t) { el.textContent = t; el.title = t; } };
     function draw() {
-      if (w !== win) return;
+      if (stopped) return;
       const page = document.body.classList;
       const colours = document.documentElement.style;
-      ['--bg', '--ink', '--accent'].forEach((k) => doc.documentElement.style.setProperty(k, colours.getPropertyValue(k)));
+      if (!full) ['--bg', '--ink', '--accent'].forEach((k) => doc.documentElement.style.setProperty(k, colours.getPropertyValue(k)));
       const song = page.contains('has-track');
       const playing = song && $('dockPlay').classList.contains('is-playing');
       root.classList.toggle('has-song', song);
@@ -199,16 +246,21 @@ window.IrisWidget = (() => {
     }
 
     // ---- the look, and its size in this window
+    const size = () => (!full ? LOOKS[look] : host.clientWidth > host.clientHeight ? FULL.wide : FULL.tall);
     function fit() {
-      const [W, H] = LOOKS[look];
-      const k = Math.min(w.innerWidth / W, w.innerHeight / H) || 1;
-      root.style.transform = `translate(${(w.innerWidth - W * k) / 2}px, ${(w.innerHeight - H * k) / 2}px) scale(${k})`;
-    }
-    function dress() {
-      const [W, H] = LOOKS[look];
-      NAMES.forEach((n) => root.classList.toggle(`look-${n}`, n === look));
+      const [W, H] = size();
+      const css = full && getComputedStyle(host); // its padding keeps clear of the notch and the home bar
+      const [t, r, b, l] = ['Top', 'Right', 'Bottom', 'Left'].map((side) => (css ? parseFloat(css[`padding${side}`]) : 0));
+      const width = (full ? host.clientWidth : w.innerWidth) - l - r;
+      const height = (full ? host.clientHeight : w.innerHeight) - t - b;
+      const k = Math.min(width / W, height / H, full ? 1.6 : Infinity) || 1;
       root.style.width = `${W}px`;
       root.style.height = `${H}px`;
+      root.classList.toggle('wide', full && W > H);
+      root.style.transform = `translate(${l + (width - W * k) / 2}px, ${t + (height - H * k) / 2}px) scale(${k})`;
+    }
+    function dress() {
+      NAMES.forEach((n) => root.classList.toggle(`look-${n}`, n === look));
       fit();
     }
     q('.w-look').addEventListener('click', () => {
@@ -216,6 +268,7 @@ window.IrisWidget = (() => {
       look = NAMES[(NAMES.indexOf(look) + 1) % NAMES.length];
       try { localStorage.setItem(KEY, look); } catch (e) { /* private window */ }
       dress();
+      if (full) return;
       // Same scale, the new look's shape. Chrome allows this only right after a click, as here.
       try { w.resizeTo(Math.round(LOOKS[look][0] * k) + w.outerWidth - w.innerWidth, Math.round(LOOKS[look][1] * k) + w.outerHeight - w.innerHeight); } catch (e) { /* it stays scaled */ }
     });
@@ -234,8 +287,8 @@ window.IrisWidget = (() => {
     seek.addEventListener('change', () => { dragging = false; pass(seek, 'dockSeek', 'input', 'change'); });
     vol.addEventListener('input', () => { turning = true; pass(vol, 'dockVol', 'input'); });
     vol.addEventListener('change', () => { turning = false; });
-    // The page's playback shortcuts work here too.
-    doc.addEventListener('keydown', (e) => {
+    // The page's playback shortcuts work in the small window too (in the page they already do).
+    if (!full) doc.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       if (e.target.closest && e.target.closest('input, a, button')) return;
       const id = { ' ': 'dockPlay', ArrowLeft: 'dockPrev', ArrowRight: 'dockNext' }[e.key];
@@ -244,9 +297,10 @@ window.IrisWidget = (() => {
       $(id).click();
     });
     // A clicked button would keep Space for itself.
-    doc.addEventListener('click', (e) => { if (e.detail > 0 && e.target.blur) e.target.blur(); });
+    host.addEventListener('click', (e) => { if (e.detail > 0 && e.target.blur) e.target.blur(); });
 
     // ---- follow the page until the window closes
+    let stopped = false;
     let queued = false;
     const later = () => {
       if (queued) return;
@@ -259,16 +313,38 @@ window.IrisWidget = (() => {
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
     const clock = setInterval(time, 250);
     w.addEventListener('resize', fit);
-    w.addEventListener('pagehide', () => {
-      mo.disconnect();
-      clearInterval(clock);
-      if (win === w) win = null;
-      btn.setAttribute('aria-pressed', String(!!win));
-    });
-    btn.setAttribute('aria-pressed', 'true');
-    doc.body.classList.add('widget');
     dress();
     draw();
+    const stop = () => {
+      stopped = true;
+      mo.disconnect();
+      clearInterval(clock);
+      w.removeEventListener('resize', fit);
+    };
+    if (!full) {
+      w.addEventListener('pagehide', () => {
+        stop();
+        if (win === w) win = null;
+        btn.setAttribute('aria-pressed', String(!!win));
+      });
+      btn.setAttribute('aria-pressed', 'true');
+    }
+    return stop;
+  }
+
+  if (!pip) {
+    const item = $('playerBtn');
+    item.hidden = false;
+    item.addEventListener('click', () => { $('menuBtn').click(); openPage(); }); // the first closes the menu
+    $('artBox').classList.add('opens');
+    $('artBox').addEventListener('click', openPage);
+    // The iPhone tile opens "/?player". A fresh page has no song yet, so the record comes with the first one.
+    if (new URLSearchParams(location.search).has('player')) {
+      const ready = () => document.body.matches('.signed-in.has-track') && (openPage(), true);
+      const mo = new MutationObserver(() => { if (ready()) mo.disconnect(); });
+      if (!ready()) mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }
+    return api;
   }
 
   btn.hidden = false;

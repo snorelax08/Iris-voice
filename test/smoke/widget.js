@@ -42,23 +42,86 @@ const server = http.createServer((req, res) => {
 module.exports = async function widget(browser, h) {
   const { check, text, calls, say, bodyHas, waitFor, sleep } = h;
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const open = async (before = '') => {
-    const ctx = await browser.newContext({ viewport: null });
+  const open = async (before = '', { address = '', ...how } = {}) => {
+    const ctx = await browser.newContext({ viewport: null, ...how });
     const page = await ctx.newPage();
+    page.setDefaultTimeout(6000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.addInitScript(fs.readFileSync(path.join(__dirname, 'fakes.js'), 'utf8'));
     await page.addInitScript(`${before};if (location.protocol === 'http:') localStorage.setItem('iris.firstRunDone', '1');
       ${JSON.stringify([BELIEVER, ...STRONGER])}.forEach((t) => { window.__catalog[t.uri] = { name: t.name, artists: t.artists, art: t.art, albumUri: 'spotify:album:x' }; });`);
-    await page.goto(`http://localhost:${server.address().port}/`);
+    await page.goto(`http://localhost:${server.address().port}/${address}`);
     await waitFor(() => bodyHas(page, 'phase-idle'), 8000);
     return { ctx, page, errors };
   };
 
   try {
-    const old = await open('delete window.documentPictureInPicture');
-    check(await old.page.isHidden('#widgetBtn'), 'widget: no button where the browser has no such window');
-    await old.ctx.close();
+    // ---- phones: no such window there, so the player fills the page
+    const NO_PIP = 'delete window.documentPictureInPicture';
+    const onPhone = async ([width, height]) => {
+      const at = `player ${width}x${height}`;
+      const { ctx, page, errors } = await open(NO_PIP, { viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+      check(await page.isHidden('#widgetBtn'), `${at}: no button for a window this browser does not have`);
+      await say(page, 'iris play believer');
+      await waitFor(() => page.evaluate(() => document.body.classList.contains('has-track') && document.getElementById('dockPlay').classList.contains('is-playing')), 9000);
+      await waitFor(() => bodyHas(page, 'phase-idle'), 8000);
+      await page.click('#menuBtn');
+      await page.click('#playerBtn');
+      check(await page.isHidden('#menu') && await page.isVisible('.player .w-record'), `${at}: opens from the menu`);
+      check(await text(page, '.player .w-title') === 'Believer' && await page.isHidden('.player .w-vol'), `${at}: shows the song, and no volume, which a page can't change there`);
+      const angle = () => page.evaluate(() => { const m = new DOMMatrix(getComputedStyle(document.querySelector('.player .w-arm')).transform); return Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI); });
+      const spin = () => page.evaluate(() => getComputedStyle(document.querySelector('.player .w-label')).animationPlayState);
+      const slid = () => page.evaluate(() => getComputedStyle(document.querySelector('.player .w-record')).transform !== 'none');
+      const order = () => page.evaluate(() => {
+        const bad = [];
+        const parts = ['.w-title', '.w-artist', '.w-seek', '.w-time', '.w-ctrl', '.spotify', '.w-close', '.w-look', '.w-switch', '.w-art']
+          .map((s) => [s, document.querySelector(`.player ${s}`).getBoundingClientRect()]).filter(([, r]) => r.width);
+        parts.forEach(([s, r]) => { if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) bad.push(`${s} is cut off`); });
+        parts.forEach(([a, x], i) => parts.slice(i + 1).forEach(([b, y]) => { if (!(a === '.w-switch' && b === '.w-art') && Math.min(x.right, y.right) - Math.max(x.left, y.left) > 4 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 8) bad.push(`${a} on ${b}`); }));
+        document.querySelectorAll('.player button:not([aria-hidden])').forEach((b) => { const r = b.getBoundingClientRect(); if (Math.min(r.width, r.height) < 43) bad.push(`${b.className} is ${Math.round(r.width)} px`); });
+        return bad.join(', ');
+      });
+      for (const look of ['sleeve', 'folder', 'table']) {
+        check(await page.isVisible(`.look-${look}`), `${at}: ${look}`);
+        await sleep(1000);
+        const bad = await order();
+        check(!bad, `${at}: the ${look} is in order (${bad})`);
+        check(await spin() === 'running' && (look === 'table' ? await angle() > 5 : !await slid()), `${at}: ${look}, playing: the record turns, ${look === 'table' ? 'the arm is on it' : 'and is out of its cover'}`);
+        if (look !== 'table') check(await page.evaluate(() => { const i = document.querySelector('.player .w-art'); return i.naturalWidth > 0 && i.getBoundingClientRect().width > 100; }), `${at}: ${look}: the cover of the song is on the ${look}`);
+        if (process.env.WSHOT) await page.screenshot({ path: `${process.env.WSHOT}/phone-${width}-${look}-playing.png` });
+        await page.click('.player .w-switch', { position: { x: 60, y: 60 } }); // a tap on the record
+        await waitFor(async () => await spin() === 'paused');
+        await sleep(1000);
+        check(await spin() === 'paused' && (look === 'table' ? await angle() === 0 : await slid()), `${at}: ${look}, paused: the record stops, ${look === 'table' ? 'the arm is off it' : 'and goes back in'}`);
+        if (process.env.WSHOT) await page.screenshot({ path: `${process.env.WSHOT}/phone-${width}-${look}-paused.png` });
+        await page.click('.player .t-play');
+        await waitFor(async () => await spin() === 'running');
+        await page.click('.player .w-look');
+      }
+      check(await page.evaluate(() => document.getElementById('col').inert), `${at}: the page behind can't be tapped`);
+      await page.press('.player', 'Escape');
+      check(await page.locator('.player').count() === 0 && await page.evaluate(() => !document.getElementById('col').inert), `${at}: Escape closes it`);
+      await page.click('#artBox');
+      check(await page.isVisible('.player'), `${at}: a tap on the cover opens it`);
+      await page.click('.w-close');
+      check(await page.locator('.player').count() === 0, `${at}: its button closes it`);
+      await page.click('#artBox');
+      await say(page, 'iris play stronger');
+      check(await waitFor(async () => await page.locator('.player').count() === 0 && await page.isVisible('#choices'), 9000), `${at}: makes room when Iris asks which song`);
+      check(!errors.length, `${at}: no errors (${errors.join(' | ')})`);
+      await ctx.close();
+    };
+    await Promise.all([[320, 550], [393, 660], [660, 320]].map(onPhone));
+    const tile = await open(NO_PIP, { hasTouch: true, address: '?player', viewport: { width: 393, height: 660 } });
+    check(await tile.page.locator('.player').count() === 0, 'player: at "/?player" the page stays until there is a song');
+    await tile.page.evaluate(() => { document.getElementById('menuBtn').click(); document.getElementById('playerBtn').click(); });
+    check(await text(tile.page, '.w-title') === 'Nothing playing' && await tile.page.isHidden('.player .w-ctrl'), 'player: with no song it says so, without buttons');
+    if (process.env.WSHOT) { await sleep(1200); await tile.page.screenshot({ path: `${process.env.WSHOT}/phone-empty.png` }); }
+    await tile.page.click('.w-close');
+    await say(tile.page, 'iris play believer');
+    check(await waitFor(() => tile.page.isVisible('.player'), 9000), 'player: at "/?player" the first song opens it');
+    await tile.ctx.close();
 
     const { ctx, page, errors } = await open();
     const [w] = await Promise.all([ctx.waitForEvent('page'), page.click('#widgetBtn')]);

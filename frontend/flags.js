@@ -25,7 +25,7 @@
     didYouMean: true,   // tappable "Did you mean" options
     firstRun: true,     // 1-2-3 setup steps on first visit
     ambient: true,      // full-screen eye (screen kept awake)
-    widget: true,       // the mini player that stays on top of other windows (widget.js, Chrome and Edge)
+    widget: true,       // the mini player that stays on top of other windows (widget.js, Chrome and Edge); on phones, the full-screen player
     diagnostics: true,  // help and debug drawer behind the ? icon
 
     // The eye (eye.js and iris.js frame loops)

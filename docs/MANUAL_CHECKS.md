@@ -320,6 +320,21 @@ Chrome or Edge on the laptop, signed in, Spotify Premium.
 | 7 | Make the window smaller and larger, and leave it on top for a few songs. | Everything scales, each new song shows, and the laptop stays quick. |
 | 8 | Close it with its X, open it again, then close Iris's tab. | The music goes on after the X, the look is remembered, and the small window goes with the tab. |
 
+## Phone player (2026-12-31)
+
+The iPhone, on the live site, signed in. Tested so far only in Chrome at phone sizes with a stand-in Spotify.
+
+| # | Do this | Pass when |
+|---|---|---|
+| 1 | Play a song and tap its cover. Close it and open it again from the menu. | A dark player fills the screen both times, with the song's cover on the sleeve and on the record. |
+| 2 | Tap the record, wait, tap it again. | The music pauses and the record slides in; then it comes out and turns again. |
+| 3 | Tap the button at the top right twice, and pause in each look. | The folder does the same. On the turntable the arm moves off the record and back on. |
+| 4 | Use previous and next, and drag the line. | The music follows, and the new cover shows. |
+| 5 | Say "Iris, play Stronger" with the player open. | The player closes and Iris's question shows. |
+| 6 | Turn the phone on its side. | The record is on the left, the words on the right, nothing is cut off. |
+| 7 | Leave it open for three songs. | It stays smooth, and the phone doesn't get hot. |
+| 8 | Open Iris from the Home Screen tile and play a song. | The player opens with that song. |
+
 ## Lock screen (2026-12-31)
 
 An iPhone reaches only the live site, so this waits until the change is there. Whether iOS shows all of it is not known.

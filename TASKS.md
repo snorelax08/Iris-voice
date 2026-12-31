@@ -4,6 +4,8 @@
 
 - [x] A small playback window on top of other windows, in three looks (code + offline tests)
 - [x] Song and buttons for the phone's lock screen (one Spotify setting; the tests only see that it is on)
+- [x] The same three looks as a dark, moving player inside Iris on phones (code + offline tests)
+- [ ] `docs/MANUAL_CHECKS.md` "Phone player" on the iPhone, once it is on the live site
 - [ ] `docs/MANUAL_CHECKS.md` "Mini player" on the laptop with the real account
 - [ ] `docs/MANUAL_CHECKS.md` "Lock screen" on the iPhone, once it is on the live site
 

@@ -295,7 +295,8 @@ const ease = (k, to, tau, dt) => { cur[k] += (to - cur[k]) * (1 - Math.exp(-dt /
 function frame(now) {
   if (!gl) return;
   requestAnimationFrame(frame);
-  if (document.hidden || !colours || !goal.R) return;
+  // Behind the phone player nobody sees the eye, and the record needs the phone's power.
+  if (document.hidden || document.body.classList.contains('player-open') || !colours || !goal.R) return;
   const { mode, hasSong, playing, shut } = state;
   // Also while listening: 60 full-page frames a second would compete with the speech recognizer.
   const settled = held === null && cur.wave > 8 && Math.abs(cur.R - goal.R) < 1 && now < blinkAt - 60;

@@ -124,7 +124,7 @@ body:not(.signed-in) .top-actions { visibility: hidden; }
 #widgetBtn { --ico: var(--ico-mini); }
 #widgetBtn[aria-pressed="true"] { color: var(--accent); }
 #diagBtn { --ico: var(--ico-help); }
-#diagClose, #shareClose, #upNextClose, .q-remove { --ico: var(--ico-close); }
+#diagClose, #shareClose, #upNextClose, .w-close, .q-remove { --ico: var(--ico-close); }
 body:not(.ambient-on) #ambientBtn, body.no-drawer #diagBtn, body.no-drawer #diag { display: none; }
 
 /* ------------------------------------------------------------------ menu: share, log out
@@ -446,6 +446,7 @@ body.ambient.cursor-idle, body.ambient.cursor-idle * { cursor: none !important; 
   --ico-out: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 4H5v16h5M15 8l4 4-4 4M19 12H9'/%3E%3C/svg%3E");
   --ico-queue: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h10M4 18h7M17 12.500v7l5-3.500z'/%3E%3C/svg%3E");
   --ico-lyrics: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h9M4 18h9M4 12h16'/%3E%3C/svg%3E");
+  --ico-record: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='12' cy='12' r='3.200'/%3E%3C/svg%3E");
   --ico-share: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V3.500M7.500 7.500 12 3l4.500 4.500M5 12v8h14v-8'/%3E%3C/svg%3E");
   --ico-grip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 9h14M5 15h14'/%3E%3C/svg%3E");
   --ico-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
@@ -663,6 +664,66 @@ input.w-seek { height: 20px; margin: 0; color: var(--text); --ink: var(--text); 
 .look-table .w-time { left: 20px; top: 384px; font-size: 14px; line-height: 20px; color: var(--dim); }
 .look-table .w-total::before { content: " / "; }
 .look-table .spotify { right: 20px; top: 384px; }
+
+/* On a phone the same parts fill the page (widget.js, .full): near black, one card for the record, and the
+   song's colour only for what moves: the glow, the line and the play button. The words stand in the same
+   place in every look; --x and --y move them beside the record when the phone lies on its side. */
+.art.opens { cursor: pointer; pointer-events: auto; } /* the column lets taps through to the eye */
+#playerBtn { --ico: var(--ico-record); }
+.player { position: fixed; z-index: 45; inset: 0; overflow: hidden; background: #08080a; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; padding: max(8px, env(safe-area-inset-top)) env(safe-area-inset-right) max(8px, env(safe-area-inset-bottom)) env(safe-area-inset-left); animation: w-in 0.35s var(--ease); }
+@keyframes w-in { from { opacity: 0; transform: translateY(24px); } }
+.w.full { left: 0; top: 0; --ground: #08080a; --text: #f6f5f3; --dim: #a5a4a8; --top: 56px; --x: 0px; --y: 0px; background: none; box-shadow: none; font-family: inherit; font-weight: 400; text-align: left; }
+.w.full.wide { --top: 10px; --x: 344px; --y: -296px; }
+/* The card, and the glow that comes up behind the record while it plays. */
+.full .w-glass { display: block; left: 16px; top: var(--top); width: 320px; height: 300px; border: 0; border-radius: 32px; background: radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 66%), linear-gradient(160deg, #1d1d21, #101013 70%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.1); }
+.full::before { content: ""; position: absolute; left: 16px; top: var(--top); width: 320px; height: 300px; border-radius: 50%; background: var(--accent); filter: blur(70px); opacity: 0.05; transition: opacity 0.8s; }
+.full.playing::before { opacity: 0.26; }
+.full .w-title { display: block; left: calc(24px + var(--x)); right: 24px; width: auto; top: calc(376px + var(--y)); font-size: 30px; font-weight: 700; line-height: 38px; }
+.full .w-artist { display: block; left: calc(24px + var(--x)); right: 24px; width: auto; top: calc(413px + var(--y)); font-size: 18px; line-height: 26px; }
+.full input.w-seek { left: calc(24px + var(--x)); width: 304px; top: calc(442px + var(--y)); height: 36px; --accent: inherit; }
+.full .w-seek::-webkit-slider-runnable-track { height: 6px; }
+.full.playing .w-seek { filter: drop-shadow(0 0 7px color-mix(in srgb, var(--accent) 70%, transparent)); }
+.full .w-seek::-webkit-slider-thumb { opacity: 1; }
+.full .w-time { display: flex; justify-content: space-between; left: calc(24px + var(--x)); right: 24px; top: calc(472px + var(--y)); font-size: 15px; line-height: 20px; color: var(--dim); font-variant-numeric: tabular-nums; opacity: 1 !important; }
+.full .w-total::before { content: none !important; }
+.full .w-ctrl { left: calc(24px + var(--x)); right: auto; width: 304px; top: calc(496px + var(--y)); height: 68px; gap: 26px; opacity: 1 !important; }
+.full .w-ctrl .t-btn { width: 54px; height: 54px; }
+.full .w-ctrl .t-btn::before { width: 28px; height: 28px; }
+.full .w-ctrl .t-play { width: 66px; height: 66px; background: var(--accent); color: var(--bg); transition: box-shadow 0.5s, transform 0.16s; }
+.full .w-ctrl .t-play::before { width: 30px; height: 30px; }
+.full.playing .t-play { box-shadow: 0 0 30px color-mix(in srgb, var(--accent) 45%, transparent); }
+.full .spotify { left: 140px; right: auto; top: 17px; }
+.full .spotify img { width: 72px; filter: none; }
+.full.wide .spotify { left: calc(140px + var(--x)); }
+.full .w-close, .full .w-look { top: 4px; width: 48px; height: 48px; opacity: 1; background: #1a1a1d; color: var(--text); }
+.full .w-close { left: calc(16px + var(--x)); }
+.full .w-look { left: auto; right: 16px; bottom: auto; }
+.full .w-look::before { inset: 16px; border-color: currentColor; box-shadow: 4px -4px 0 -2px #1a1a1d, 5px -5px 0 -1px currentColor; }
+.full :is(.w-bars, .w-tab, .w-lines, .w-vol, .w-folder) { display: none; }
+/* A tap on the record is play and pause too. */
+.full .w-switch { display: block; left: 16px; top: var(--top); width: 320px; height: 300px; border-radius: 32px; }
+.full .w-switch::before, .full .w-switch::after { content: none; }
+.full .w-record { filter: drop-shadow(0 12px 18px rgb(0 0 0 / 0.6)); opacity: 1; }
+.full .w-label { inset: 28%; }
+
+/* The record comes out of its own cover: to the side (sleeve), or up out of a folder. */
+.full:is(.look-sleeve, .look-folder) .w-art { display: block; border-radius: 6px; box-shadow: 0 14px 30px rgb(0 0 0 / 0.6); }
+.full.look-sleeve .w-art { left: 34px; top: calc(var(--top) + 56px); width: 188px; height: 188px; }
+.full.look-sleeve .w-record { left: 142px; top: calc(var(--top) + 60px); width: 180px; height: 180px; transition: transform 0.9s var(--ease); }
+.full.look-sleeve:not(.playing) .w-record { transform: translateX(-88px); }
+/* The folder's back, with its tab, in the song's colour. */
+.full.look-folder .w-glass::before, .full.look-folder .w-glass::after { content: ""; position: absolute; background: linear-gradient(color-mix(in srgb, var(--accent) 88%, #000), color-mix(in srgb, var(--accent) 45%, #000)) 0 0 / 100% 240px; }
+.full.look-folder .w-glass::before { left: 46px; top: 80px; width: 228px; bottom: 0; border-radius: 0 14px 0 0; }
+.full.look-folder .w-glass::after { left: 46px; top: 58px; width: 92px; height: 23px; border-radius: 12px 12px 0 0; background: color-mix(in srgb, var(--accent) 88%, #000); }
+.full.look-sleeve:not(.has-song) .w-record { transform: translateX(-56px); } /* no cover yet: the record alone, in the middle */
+.full.look-folder .w-art { left: 76px; top: calc(var(--top) + 100px); width: 200px; height: 200px; border-radius: 6px 6px 0 0; }
+.full.look-folder .w-record { left: 80px; top: calc(var(--top) + 12px); width: 192px; height: 192px; transition: transform 0.9s var(--ease); }
+.full.look-folder:not(.playing) .w-record { transform: translateY(64px); }
+
+.full.look-table .w-deck { left: 16px; top: var(--top); border-radius: 32px; }
+.full.look-table .w-glass { background: radial-gradient(circle at 41% 46%, color-mix(in srgb, var(--accent) 34%, transparent) 30%, transparent 62%); pointer-events: none; }
+.full.look-table .w-record { left: 50px; top: calc(var(--top) + 26px); width: 224px; height: 224px; filter: none; }
+.full.look-table .w-arm { left: 272px; top: calc(var(--top) + 28px); transition-duration: 0.9s; filter: drop-shadow(3px 6px 5px rgb(0 0 0 / 0.55)); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
