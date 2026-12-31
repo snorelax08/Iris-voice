@@ -521,7 +521,7 @@
     $('dockTotal').textContent = fmt(prog.dur);
   }
   // Counts on by itself between state events; each event snaps it to the truth.
-  setInterval(() => { if (S.playing && !document.hidden) renderProgress(); }, 250);
+  setInterval(() => { if (S.playing && (!document.hidden || (window.IrisWidget && window.IrisWidget.isOpen()))) renderProgress(); }, 250);
 
   function showSong(track, art) {
     const name = track.name || '';

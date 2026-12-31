@@ -304,3 +304,29 @@ Needs Spotify Premium. Play an album or a playlist first.
 |---|---|---|
 | 1 | With music on at about 50%, say "Iris, volume max", three times (lower it in between). | The volume goes to 100% each time and the song stays. The log shows `"type":"volume_set"`. |
 | 2 | Say "Iris, set volume to 40". | The volume goes to 40%. |
+
+## Mini player (2026-12-31)
+
+Chrome or Edge on the laptop, signed in, Spotify Premium.
+
+| # | Do this | Pass when |
+|---|---|---|
+| 1 | Play a song and click the mini player button in the top bar. | A small window opens with the record. The cover is the label, and it turns. It stays on top of other programs. |
+| 2 | Point at the sleeve, then use previous, play and next, and drag the line. | The buttons come, and the music follows each time. |
+| 3 | Click the button in the corner twice. | It changes to the folder, then the turntable, and the window takes their shape. |
+| 4 | On the turntable, use the switch and the slider. | The switch stops and starts the song, the arm goes aside and comes back, the slider changes the volume. |
+| 5 | Say "Iris, show lyrics", then look at the folder with Iris's tab behind another one. | The line being sung shows beside the cover and moves on. |
+| 6 | Play a song with a long name and a Hindi one. | The names are cut with dots, not over other parts. |
+| 7 | Make the window smaller and larger, and leave it on top for a few songs. | Everything scales, each new song shows, and the laptop stays quick. |
+| 8 | Close it with its X, open it again, then close Iris's tab. | The music goes on after the X, the look is remembered, and the small window goes with the tab. |
+
+## Lock screen (2026-12-31)
+
+An iPhone reaches only the live site, so this waits until the change is there. Whether iOS shows all of it is not known.
+
+| # | Do this | Pass when |
+|---|---|---|
+| 1 | Play a song in Iris on the iPhone and lock it. | The music goes on. The lock screen shows the song, the artist and the cover. |
+| 2 | Press pause, play, next and previous there. | The music follows. Note which buttons are missing. |
+| 3 | Unlock and look at Iris. | It shows the same song and state. |
+| 4 | On the laptop, use the play and next keys of the keyboard. | The music follows and Iris shows it. |

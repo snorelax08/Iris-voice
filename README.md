@@ -62,6 +62,7 @@ A few things make it nicer to live with:
 - **It checks that things really happened.** After "pause", Iris looks at the player before it says the music is paused.
 - **It has a face.** The 3D eye opens wide to listen, blinks between songs and takes its colours from the album cover.
 - **It reads along.** Turn on "Lyrics" and the line being sung opens beside the eye, which follows it. Tap a line to jump there.
+- **It stays in sight.** On a computer with Chrome or Edge, a button opens a small player that stays on top of your other windows: a record in its sleeve, a folder with lyrics, or a turntable.
 
 ![Iris asking "Which one?" with three songs called Stronger](docs/images/iris-which-one.jpg)
 
@@ -298,6 +299,7 @@ The first number is the fairer one. One of its 58 was a sentence Iris was delibe
 | Pause, next, volume, shuffle, repeat | Checked |
 | Queueing songs, and the "Up next" list | Not checked yet |
 | Live lyrics | Not checked yet |
+| The mini player | Not checked yet |
 | Follow-up questions | Checked |
 | Waking up and taking commands over music | Checked with one person's voice, in one room |
 | Mood, genre and activity requests | Partly checked |
@@ -325,6 +327,7 @@ Plain JavaScript, HTML and CSS · Node.js and Express · the browser's Web Speec
 | `frontend/lyrics.js` | The live lyrics |
 | `frontend/eye.js`, `palette.js`, `stage.js`, `iris.js` | The eye, the colours and the page |
 | `frontend/share.js` | The picture for stories and posts |
+| `frontend/widget.js` | The mini player that stays on top |
 | `frontend/flags.js` | Switches for turning features on and off |
 | `backend/auth.js` | Spotify sign-in |
 | `backend/music/` | Song search, scoring, playlists, moods and lyrics |

@@ -13,14 +13,15 @@ one very big line: the song name, your own words while you speak, or what Iris n
 | `frontend/stage.js` | Which words are big, how they fit, player buttons, options, notes, full screen, menu, log out. |
 | `frontend/share.js` | The picture for stories and posts, and its dialog. `window.IrisShare`. |
 | `frontend/lyrics.js` | Live lyrics: fetches them, follows the song, moves the eye along the line. `window.IrisLyrics`. |
+| `frontend/widget.js` | The mini player: a small window on top of the others that copies the page. `window.IrisWidget`. |
 | `frontend/stage.css` | The only stylesheet. (`style.css` and `polish.css` are gone; what was still used moved here.) |
 | `frontend/iris.js` | Captions, `body.phase-*`, and the 2D eye used when the 3D one can't run. |
 | `frontend/polish.js` | Toasts, recent commands, hint text, keyboard. Unchanged. |
-| `frontend/fonts/` | Anek Latin (variable width and weight), SIL Open Font License, served by us. Anek Devanagari (weight only) loads when Hindi letters are on the page. |
+| `frontend/fonts/` | Anek Latin (variable width and weight), SIL Open Font License, served by us. Anek Devanagari (weight only) loads when Hindi letters are on the page. JetBrains Mono (one weight, same licence) is for the mini player's sleeve. |
 | `frontend/icon.svg`, `icon-192.png`, `icon-512.png` | "Sound iris": an iris made of sound bars. The SVG has fewer, thicker bars so it reads at tab size. |
 
 Script order: `flags.js`, `analytics.js`, Spotify SDK, `intent.js`, `verify.js`, `context.js`, `spotify.js`,
-`voice.js`, `voicelevel.js`, `duck.js`, `app.js`, `polish.js`, `palette.js`, `eye.js`, `share.js`, `lyrics.js`, `stage.js`, `iris.js`.
+`voice.js`, `voicelevel.js`, `duck.js`, `app.js`, `polish.js`, `palette.js`, `eye.js`, `share.js`, `lyrics.js`, `stage.js`, `widget.js`, `iris.js`.
 `stage.js` must come before `iris.js`: it decides whether the 2D eye is needed.
 
 ## What the eye means
@@ -69,6 +70,18 @@ names. A pause of 4 seconds or more shows sound bars. Your own words, questions 
 LRCLIB knows when a line starts, not when each word does. The eye's pace along a line is a guess from its
 length, so no word is marked as the one being sung. Without times, the words are a plain page to scroll.
 With `prefers-reduced-motion` the eye stays still and the lines jump instead of glide.
+
+## Mini player
+
+A small window that the browser keeps on top (Document Picture-in-Picture), for playback only. It copies the
+song, colours and state from the page and presses the page's buttons, so nothing is decided in it.
+
+One set of parts, three looks: `look-sleeve`, `look-folder`, `look-table`. `stage.css` places the parts in a fixed
+size and `widget.js` scales that size to the window. The record is drawn once on a canvas; only its label turns,
+and it stops when the music stops. The sleeve uses JetBrains Mono, the other two Anek Latin.
+
+The label cuts the cover round, which Spotify's design rules don't allow. The owner chose it. The folder also shows
+the cover whole, and every look shows Spotify's logo.
 
 ## Menu and sharing
 

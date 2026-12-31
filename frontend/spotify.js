@@ -142,7 +142,10 @@ const SpotifyController = (() => {
       getOAuthToken: (cb) => {
         getToken().then(cb).catch((err) => log(`getOAuthToken failed: ${err.message}`, 'error'));
       },
-      volume: lastVolume / 100
+      volume: lastVolume / 100,
+      // The sound comes from Spotify's own frame, so only the SDK can tell the phone's lock screen (and
+      // the computer's media keys) which song this is. It does so only when asked.
+      enableMediaSession: true
     });
     player = mine;
 

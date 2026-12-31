@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — mini player and lock screen (2026-12-31)
+
+Tested in a real Chrome window with a stand-in Spotify. The real check is in `docs/MANUAL_CHECKS.md` "Mini player" and "Lock screen".
+
+- A button in the top bar opens a small window for playback that stays on top of your other windows: a record with the song's cover as its label, the song, previous, play, next and seek. No voice words and no eye in it.
+- Three looks, changed with the button in its corner and remembered: the sleeve (buttons come when you point at it or pause), the folder (whole cover, and the line being sung when lyrics are on) and the turntable (the arm follows the song, the switch starts and stops, the slider is the volume).
+- The tab stays the player. The small window copies the page and presses its buttons (`frontend/widget.js`), and closes with the tab. Chrome and Edge on a computer only; the browser opens it only after a click. `widget: false` in `frontend/flags.js` takes it away.
+- Iris now asks Spotify's player to tell the system which song is playing (`enableMediaSession`), for the phone's lock screen and the computer's media keys. The buttons there go straight to Spotify, so "next" there can pass over a song that waits in "Up next".
+- New `npm run smoke -- widget`.
+
 ## Unreleased — "volume max" played a song (2026-12-31)
 
 - "Iris, volume max" could play a song called VOLUME. The online recognizer writes Hindi letters ("वॉल्यूम मैक्स"), and Iris spelled "मैक्स" as "maiks". It now reads "max", "maximum", "full" and the "to" in "set volume to 40" right. "Play Volume Maxx" is still a song.

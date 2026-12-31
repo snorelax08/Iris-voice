@@ -1,5 +1,12 @@
 # TASKS.md — Iris Post-Audit Work
 
+## Mini player and lock screen (2026-12-31)
+
+- [x] A small playback window on top of other windows, in three looks (code + offline tests)
+- [x] Song and buttons for the phone's lock screen (one Spotify setting; the tests only see that it is on)
+- [ ] `docs/MANUAL_CHECKS.md` "Mini player" on the laptop with the real account
+- [ ] `docs/MANUAL_CHECKS.md` "Lock screen" on the iPhone, once it is on the live site
+
 ## Repeat button (2026-12-30)
 
 - [x] Off, all, one song; by button and by voice (code + offline tests)

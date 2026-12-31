@@ -1,6 +1,6 @@
 // Browser smoke test (optional; needs Chromium + Playwright, not part of `npm test`).
 //   npm run smoke            -> runs the contract behaviours headlessly
-//   npm run smoke -- page    -> only test/smoke/page.js (also: scenarios, bugfixes, phone, queue, lyrics)
+//   npm run smoke -- page    -> only test/smoke/page.js (also: scenarios, bugfixes, phone, queue, lyrics, widget)
 //   SCREENS=1 npm run smoke  -> also writes docs/screens/*.png at 390x844 and 1440x900
 //
 // The REAL frontend is served from disk through Playwright request interception; the
@@ -237,7 +237,7 @@ async function main() {
   const browser = await chromium.launch();
   try {
     const only = process.argv[2]; // e.g. `npm run smoke -- page` runs one file
-    for (const file of ['scenarios', 'bugfixes', 'page', 'phone', 'queue', 'lyrics']) {
+    for (const file of ['scenarios', 'bugfixes', 'page', 'phone', 'queue', 'lyrics', 'widget']) {
       if (!only || only === file) await require(`./${file}`)(browser, module.exports);
     }
   } catch (err) {

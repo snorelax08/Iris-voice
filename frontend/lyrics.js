@@ -214,7 +214,7 @@ window.IrisLyrics = (() => {
     });
     // The Hindi letters' font comes when the first such line is drawn, and has other widths.
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { shaped = ''; if (shown) shape(); });
-    setInterval(() => { if (words && on && !document.hidden) tick(); }, 100);
+    setInterval(() => { if (words && on && (!document.hidden || (window.IrisWidget && window.IrisWidget.isOpen()))) tick(); }, 100); // the mini player shows the line too
   }
 
   return { init, available, set, setSong, show, shape, line, isOn: () => on, ready: () => on && !!words && !!song && words.key === song.key, withGaps, lineAt };
