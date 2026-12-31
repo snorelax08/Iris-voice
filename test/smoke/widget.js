@@ -75,7 +75,7 @@ module.exports = async function widget(browser, h) {
       const slid = () => page.evaluate(() => getComputedStyle(document.querySelector('.player .w-record')).transform !== 'none');
       const order = () => page.evaluate(() => {
         const bad = [];
-        const parts = ['.w-title', '.w-artist', '.w-seek', '.w-time', '.w-ctrl', '.spotify', '.w-close', '.w-look', '.w-switch', '.w-art']
+        const parts = ['.w-title', '.w-artist', '.w-seek', '.w-time', '.w-ctrl', '.w-brand', '.w-close', '.w-look', '.w-switch', '.w-art']
           .map((s) => [s, document.querySelector(`.player ${s}`).getBoundingClientRect()]).filter(([, r]) => r.width);
         parts.forEach(([s, r]) => { if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) bad.push(`${s} is cut off`); });
         parts.forEach(([a, x], i) => parts.slice(i + 1).forEach(([b, y]) => { if (!(a === '.w-switch' && b === '.w-art') && Math.min(x.right, y.right) - Math.max(x.left, y.left) > 4 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 8) bad.push(`${a} on ${b}`); }));
@@ -133,7 +133,7 @@ module.exports = async function widget(browser, h) {
     await say(page, 'iris play believer');
     check(await waitFor(async () => (await text(w, '.w-title')) === 'Believer' && (await text(w, '.w-artist')) === 'Imagine Dragons', 9000), 'widget: shows the song and the artist');
     check(await waitFor(() => w.evaluate(() => { const i = document.querySelector('.w-label img'); return i.naturalWidth > 0 && getComputedStyle(document.querySelector('.w-label')).animationPlayState === 'running'; })), 'widget: the cover is the label of the turning record');
-    check(await w.isVisible('.spotify img'), "widget: shows Spotify's logo");
+    check(await w.isVisible('.w-brand') && await w.evaluate(() => document.querySelector('.w-brand img').naturalWidth > 0), "widget: shows Iris's icon and name");
     const same = await page.evaluate(() => { const v = (d) => getComputedStyle(d.documentElement).getPropertyValue('--bg'); return v(document) === v(documentPictureInPicture.window.document) && v(document); });
     check(same && same !== '#1a2126', 'widget: takes the colours of the cover');
     const shot = async (name) => { if (process.env.WSHOT) { await sleep(1200); fs.writeFileSync(`${process.env.WSHOT}/${name}.png`, Buffer.from((await (await ctx.newCDPSession(w)).send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); } };
@@ -157,7 +157,7 @@ module.exports = async function widget(browser, h) {
 
     // Every look: its parts lie inside the window and don't cover each other.
     const clash = () => w.evaluate(() => {
-      const parts = ['.w-title', '.w-artist', '.w-seek', '.w-ctrl', '.spotify', '.w-art', '.w-lines', '.w-tab', '.w-switch', '.w-vol']
+      const parts = ['.w-title', '.w-artist', '.w-seek', '.w-ctrl', '.w-brand', '.w-art', '.w-lines', '.w-tab', '.w-switch', '.w-vol']
         .map((s) => [s, document.querySelector(s)]).filter(([, e]) => e.getClientRects().length).map(([s, e]) => [s, e.getBoundingClientRect()]);
       const bad = !parts.length ? ['nothing'] : parts.filter(([, r]) => r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5).map(([s]) => `${s} is cut off (window ${innerWidth}x${innerHeight})`);
       parts.forEach(([a, x], i) => parts.slice(i + 1).forEach(([b, y]) => { if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 4 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 6) bad.push(`${a} on ${b}`); }));

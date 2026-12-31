@@ -10,6 +10,7 @@ Tested in a real Chrome window with a stand-in Spotify. The real check is in `do
 - Iris now asks Spotify's player to tell the system which song is playing (`enableMediaSession`), for the phone's lock screen and the computer's media keys. The buttons there go straight to Spotify, so "next" there can pass over a song that waits in "Up next".
 - **On phones** the same player fills the page, dark, with the song's colour only in the glow, the line and the play button. The song's cover is on the sleeve and on the folder, and the record comes out of it. When you pause, the record stops and slides back in, and on the turntable the arm moves off it. A tap on the record is play and pause.
 - It opens from the menu ("Open the record player") or by a tap on the cover, and closes by itself when Iris asks which song you mean. At `/?player`, the address of the iPhone tile, the first song opens it. It has no volume, because a page can't change that on an iPhone. The eye rests behind it.
+- Both players carry Iris's icon and name. Spotify's logo and the link to the song stay on the page itself.
 - New `npm run smoke -- widget`, also at 320, 393 and 660 px wide (phone on its side).
 
 ## Unreleased — "volume max" played a song (2026-12-31)

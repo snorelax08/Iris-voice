@@ -61,7 +61,8 @@ window.IrisWidget = (() => {
       </div>
       <button class="w-switch" type="button" tabindex="-1" aria-hidden="true" title="Start or stop"></button>
       <input class="w-vol" type="range" min="0" max="100" step="1" aria-label="Volume" title="Volume" />
-      <a class="spotify" target="_blank" rel="noopener" aria-label="Open this song on Spotify"><img src="${new URL('spotify-logo.png', location.href)}" width="86" height="24" alt="Spotify" /></a>
+      <!-- Iris's own mark: the owner wants it here in place of Spotify's logo, which stays on the page itself. -->
+      <p class="w-brand"><img src="${new URL('icon.svg', location.href)}" width="24" height="24" alt="" />Iris</p>
       <button class="w-close icon-btn" type="button">Close the player</button>
       <button class="w-look" type="button" aria-label="Change the look" title="Change the look"></button>
     </main>`;
@@ -213,7 +214,6 @@ window.IrisWidget = (() => {
         img.hidden = !art;
         if (art && img.getAttribute('src') !== art) img.src = art;
       });
-      q('.spotify').href = $('spotifyLink').href;
       words(song);
       time();
     }
@@ -241,7 +241,7 @@ window.IrisWidget = (() => {
       const p = Math.min(1, seek.value / (seek.max || 1));
       seek.style.setProperty('--p', `${100 * p}%`);
       const left = Math.max(0, Math.round((seek.max - seek.value) / 1000));
-      text('.w-tab', !root.classList.contains('has-song') ? 'Iris' : root.classList.contains('playing') ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left` : 'Paused');
+      text('.w-tab', !root.classList.contains('has-song') ? '' : root.classList.contains('playing') ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left` : 'Paused');
       q('.w-arm').style.transform = `rotate(${armAngle(root.classList.contains('playing') ? p : null)}deg)`;
     }
 

@@ -81,7 +81,8 @@ size and `widget.js` scales that size to the window. The record is drawn once on
 and it stops when the music stops. The sleeve uses JetBrains Mono, the other two Anek Latin.
 
 The label cuts the cover round, which Spotify's design rules don't allow. The owner chose it. The folder also shows
-the cover whole, and every look shows Spotify's logo.
+the cover whole, and every look carries Iris's icon and name. The owner chose that over Spotify's logo, which
+Spotify's rules ask for; the logo and the link to the song stay on the page itself.
 
 On phones, where no such window exists, the same parts fill the page (`.full`), upright at 352 x 590 or on their side
 at 704 x 320, scaled to the screen. The rules there: near black, one card for the record, words in the same place in

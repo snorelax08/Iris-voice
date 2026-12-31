@@ -584,12 +584,12 @@ input.w-seek { height: 20px; margin: 0; color: var(--text); --ink: var(--text); 
 .w-ctrl .t-btn::before { width: 23px; height: 23px; }
 .w-ctrl .t-play { width: 46px; height: 46px; margin: 0; background: none; color: inherit; }
 .w-ctrl .t-play::before { width: 32px; height: 32px; }
-.w .spotify { display: block; min-height: 0; height: auto; margin: 0; padding: 0; }
-.w .spotify img { display: block; width: 72px; height: auto; }
+.w .w-brand { display: flex; align-items: center; gap: 7px; height: 26px; font: 700 19px/26px 'Anek Latin', system-ui, sans-serif; }
+.w-brand img { display: block; width: 24px; height: 24px; }
 .w-look { top: 8px; right: 8px; width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--text) 82%, transparent); opacity: 0; transition: opacity 0.2s; }
 .w-look::before { content: ""; position: absolute; inset: 9px; border: 2px solid var(--ground); border-radius: 3px; box-shadow: 4px -4px 0 -2px var(--ground); }
 .w:hover .w-look, .w-look:focus-visible { opacity: 1; }
-.w:not(.has-song) :is(.w-seek, .w-time, .w-ctrl, .spotify, .w-bars, .w-art) { visibility: hidden; }
+.w:not(.has-song) :is(.w-seek, .w-time, .w-ctrl, .w-bars, .w-art) { visibility: hidden; }
 .w-bars, .w-art, .w-tab, .w-lines, .w-folder, .w-deck, .w-arm, .w-switch, .w-vol { display: none; }
 
 /* The sleeve: a record slides out of a pale sleeve. Quiet until the pointer comes. */
@@ -604,8 +604,7 @@ input.w-seek { height: 20px; margin: 0; color: var(--text); --ink: var(--text); 
 .look-sleeve .w-total { color: var(--dim); }
 .look-sleeve .w-total::before { content: " / "; }
 .look-sleeve .w-ctrl { left: 0; right: 0; top: 301px; height: 46px; }
-.look-sleeve .spotify { left: 124px; top: 350px; }
-.look-sleeve .spotify img, .look-table .spotify img { filter: brightness(0); } /* Spotify's black logo, for light grounds */
+.look-sleeve .w-brand { left: 0; right: 0; top: 349px; justify-content: center; }
 .look-sleeve .w-ctrl, .look-sleeve .w-time { transition: opacity 0.2s; }
 .look-sleeve.playing:not(:hover):not(:has(.w-ctrl :focus-visible)) .w-ctrl { opacity: 0; }
 .look-sleeve:not(.playing) .w-time, .look-sleeve:hover .w-time, .look-sleeve:has(.w-ctrl :focus-visible) .w-time { opacity: 0; }
@@ -620,8 +619,7 @@ input.w-seek { height: 20px; margin: 0; color: var(--text); --ink: var(--text); 
 .look-folder .w-folder { display: block; inset: 0; width: 380px; height: 300px; }
 .w-back { fill: var(--accent); }
 .w-front { fill: #1c1c1e; filter: drop-shadow(0 0 6px rgb(0 0 0 / 0.5)); }
-.look-folder .spotify { left: 30px; top: 20px; }
-.look-folder .spotify img { width: 84px; }
+.look-folder .w-brand { left: 30px; top: 20px; }
 .look-folder .w-tab { display: block; right: 26px; top: 17px; width: 124px; height: 28px; font-size: 16px; font-weight: 700; line-height: 28px; text-align: right; color: var(--bg); }
 .look-folder .w-look { top: auto; bottom: 20px; right: 22px; }
 .w-glass { display: none; }
@@ -663,7 +661,7 @@ input.w-seek { height: 20px; margin: 0; color: var(--text); --ink: var(--text); 
 .look-table .w-seek { left: 20px; width: 280px; top: 360px; }
 .look-table .w-time { left: 20px; top: 384px; font-size: 14px; line-height: 20px; color: var(--dim); }
 .look-table .w-total::before { content: " / "; }
-.look-table .spotify { right: 20px; top: 384px; }
+.look-table .w-brand { right: 20px; top: 381px; }
 
 /* On a phone the same parts fill the page (widget.js, .full): near black, one card for the record, and the
    song's colour only for what moves: the glow, the line and the play button. The words stand in the same
@@ -692,9 +690,8 @@ input.w-seek { height: 20px; margin: 0; color: var(--text); --ink: var(--text); 
 .full .w-ctrl .t-play { width: 66px; height: 66px; background: var(--accent); color: var(--bg); transition: box-shadow 0.5s, transform 0.16s; }
 .full .w-ctrl .t-play::before { width: 30px; height: 30px; }
 .full.playing .t-play { box-shadow: 0 0 30px color-mix(in srgb, var(--accent) 45%, transparent); }
-.full .spotify { left: 140px; right: auto; top: 17px; }
-.full .spotify img { width: 72px; filter: none; }
-.full.wide .spotify { left: calc(140px + var(--x)); }
+.full .w-brand { left: calc(72px + var(--x)); right: 72px; top: 14px; height: 28px; justify-content: center; font-size: 22px; line-height: 28px; }
+.full .w-brand img { width: 28px; height: 28px; }
 .full .w-close, .full .w-look { top: 4px; width: 48px; height: 48px; opacity: 1; background: #1a1a1d; color: var(--text); }
 .full .w-close { left: calc(16px + var(--x)); }
 .full .w-look { left: auto; right: 16px; bottom: auto; }
