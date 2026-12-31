@@ -131,12 +131,12 @@ for (const [first, reply, want, snap] of dialogs) {
   let h = C.remember(C.remember(C.remember([], K), K), R);
   const checks = [
     ['history skips repeats', h.length === 2],
-    ['previous on the fresh play goes back to Kesariya', C.backTarget(h, R.uri, R.uri) === h[0]],
-    ['after moving inside the new album, Spotify\'s previous', C.backTarget(C.remember(h, R2), R.uri, R2.uri) === null],
-    ['nothing before it: Spotify\'s previous', C.backTarget([R], R.uri, R.uri) === null],
-    ['no Iris play yet: Spotify\'s previous', C.backTarget(h, null, R.uri) === null],
+    ['previous on the fresh play goes back to Kesariya', C.backTarget(h, R.uri) === h[0]],
+    ['after the next song, back to the one before it', C.backTarget(C.remember(h, R2), R2.uri).uri === R.uri],
+    ['nothing before it: Spotify\'s previous', C.backTarget([R], R.uri) === null],
+    ['a song Iris has not noted yet: Spotify\'s previous', C.backTarget(h, R2.uri) === null],
     // Bug pass 2026-12-22: next, previous, previous went forward again instead of back.
-    ['next then previous: another previous goes to Kesariya', C.backTarget(C.remember(C.remember(h, R2), R), R.uri, R.uri).uri === K.uri],
+    ['next then previous: another previous goes to Kesariya', C.backTarget(C.remember(C.remember(h, R2), R), R.uri).uri === K.uri],
     ['asking for the earlier song again is a new play', C.remember(h, K, true).length === 3]
   ];
   let big = [];
