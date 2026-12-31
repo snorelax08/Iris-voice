@@ -287,7 +287,7 @@
   // check 2026-12-20). Iris keeps its own short list of what played.
   const HISTORY_MAX = 10;
 
-  // -> a new history with `track` ({ uri, albumUri, name }) added, unless it is already last.
+  // -> a new history with `track` ({ uri, albumUri, name, artists, art }) added, unless it is already last.
   // fresh = Iris just started this track. Otherwise, returning to the song before means the
   // user went back: drop the song they left, or the next "previous" would go forward to it.
   function remember(history, track, fresh) {
@@ -296,14 +296,13 @@
     if (last && last.uri === track.uri) return history;
     const before = history[history.length - 2];
     if (!fresh && before && before.uri === track.uri) return history.slice(0, -1);
-    return history.concat([{ uri: track.uri, albumUri: track.albumUri || null, name: track.name || '' }]).slice(-HISTORY_MAX);
+    return history.concat([{ uri: track.uri, albumUri: track.albumUri || null, name: track.name || '', artists: track.artists, art: track.art }]).slice(-HISTORY_MAX);
   }
 
-  // "Previous" goes back to the song before Iris's last play only while that play's
-  // first song is still on; once the user moves inside the new context, Spotify's own
-  // previous is right. -> the history entry to play, or null for Spotify's previous.
-  function backTarget(history, freshUri, nowUri) {
-    if (!freshUri || !nowUri || freshUri !== nowUri || history.length < 2) return null;
+  // -> the song that really played before this one, or null when Iris doesn't know.
+  // Spotify's own "previous" can name another: it knows the album's songs, not the queued ones.
+  function backTarget(history, nowUri) {
+    if (!nowUri || history.length < 2) return null;
     const cur = history[history.length - 1];
     return cur.uri === nowUri ? history[history.length - 2] : null;
   }

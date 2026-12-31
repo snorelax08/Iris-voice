@@ -24,8 +24,7 @@
     return [t.uri, t.linked_from && t.linked_from.uri].filter(Boolean);
   }
 
-  // Spotify's "previous" restarts the song when it is a few seconds in, otherwise it
-  // goes to the previous track. Either counts as done.
+  // "Previous" on the first song has nowhere to go and starts it again. Either counts as done.
   const RESTARTED_MS = 3000;
 
   /**

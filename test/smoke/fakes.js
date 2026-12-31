@@ -78,7 +78,7 @@
       if (!this.state) return;
       if (dir === 'next' && window.__queued.length) { this._play(window.__queued.shift()); return; } // the queue goes first
       const t = this.state.track_window.current_track;
-      this._set({ position: 0, track_window: Object.assign({}, this.state.track_window, { current_track: Object.assign({}, t, { uri: t.uri + ':' + dir }) }) });
+      this._set({ position: 0, track_window: Object.assign({}, this.state.track_window, { current_track: Object.assign({}, t, { uri: t.uri + ':' + dir }), previous_tracks: [t] }) });
     }
     getCurrentState() { if (!this.el.isConnected) return new Promise(() => {}); return Promise.resolve(this.state ? JSON.parse(JSON.stringify(this.state)) : null); }
     seek(ms) { this.calls.push('seek:' + ms); this._set({ position: ms }); return Promise.resolve(); }

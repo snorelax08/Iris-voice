@@ -70,7 +70,7 @@ const SpotifyController = (() => {
   let accessToken = null;
   let onStateChangeCallback = null;
   // Phase 4 follow-up: what played, and the first song of Iris's latest play, so
-  // "previous" can cross back over a new context (see IrisContext.backTarget).
+  // "previous" can go back to it (see goBack).
   let history = [];
   let freshPending = false;
   let freshUri = null;
@@ -827,13 +827,52 @@ const SpotifyController = (() => {
     return ok;
   }
 
-  async function previousTrack() {
-    // Back across Iris's last play (Spotify's previous can't leave the new context).
-    // Used by the voice command, the dock button and the keyboard alike.
-    if (player && window.IrisContext) {
-      const now = await player.getCurrentState().then(IrisContext.trackFromState).catch(() => null);
-      const back = IrisContext.backTarget(history, freshUri, now && now.uri);
-      if (back) {
+  // The button and the arrow key, as in Spotify's apps: a press starts the song again, and a second
+  // one (or a press in the first seconds) goes back. The SDK's previousTrack() never restarts.
+  const RESTART_MS = 3000;
+  let restarted = null; // { uri, at }: the player can still tell the old position just after a restart
+  function previousTrack() {
+    return inTurn(async () => {
+      const { state } = (await readState()) || {};
+      const uri = state && state.track_window.current_track && state.track_window.current_track.uri;
+      const again = restarted && restarted.uri === uri && Date.now() - restarted.at < RESTART_MS;
+      if (!uri || again || state.position <= RESTART_MS) return goBack();
+      restarted = { uri, at: Date.now() };
+      return restart();
+    });
+  }
+
+  // One at a time: a quick press must see the song that the press before it brought.
+  let turns = Promise.resolve();
+  let leaving = null;
+  function inTurn(step) {
+    const turn = turns.then(() => { leaving = null; return step(); });
+    // A player that Spotify has dropped may never answer; that must not block the button for ever.
+    turns = Promise.race([turn.catch(() => {}), sleep(5000)]).then(() => until(() => !leaving || !lastSong || lastSong.uri !== leaving, 1500));
+    return turn;
+  }
+
+  // To the song that played before this one. "Iris, previous" comes here directly: by the time
+  // it is said twice, the first seconds are over, and "restart" has its own words.
+  async function goBack() {
+    restarted = null;
+    const { state } = (await readState()) || {};
+    const now = window.IrisContext && IrisContext.trackFromState(state);
+    if (now) {
+      leaving = now.uri;
+      const back = IrisContext.backTarget(history, now.uri);
+      const theirs = (state.track_window.previous_tracks || []).slice(-1)[0];
+      if (back && !(theirs && theirs.uri === back.uri)) {
+        // Spotify would go to another song: it can't leave a new context, and from a queued song it
+        // goes to the album's. A queued song's way back is the queue too, so the album stays.
+        if (now.uri !== freshUri) {
+          const id = waiting.add(back, true);
+          if (waiting.items()[0].id === id && (await waiting.handOver())) {
+            log(`Back to the song before: ${back.name || back.uri}`);
+            return nextTrack();
+          }
+          waiting.remove(id); // Spotify already has another song waiting, or did not take this one
+        }
         history = history.slice(0, -2); // the target is added again when it plays
         log(`Back to the song before the last play: ${back.name || back.uri}`);
         return playTrack(back.uri, back.albumUri);
@@ -942,7 +981,7 @@ const SpotifyController = (() => {
     resume: { run: () => resume(), retry: true },
     // Not retried: a late state update would turn one skip into two.
     next: { run: () => nextTrack(), retry: false, timeoutMs: 3000 },
-    previous: { run: () => previousTrack(), retry: false, timeoutMs: 3000 },
+    previous: { run: () => inTurn(goBack), retry: false, timeoutMs: 3000 },
     restart: { run: () => restart(), retry: true },
     volume: { run: (v) => setVolume(v), retry: true },
     shuffle: { run: (on) => setShuffle(on), retry: true },
