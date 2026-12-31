@@ -1,0 +1,20 @@
+{
+ "skill": "97be1c24.e474b3dc",
+ "harness": "1.1",
+ "name": "Iris",
+ "prompt": "Make the iPhone widget exactly like the user's picture: a big vinyl record coming off the top of a pale card, cover art on its label, then sound bars, artist, song, a short line, the time, and Iris with a minimalistic icon in black where it said Spotify. A setting for the same widget in a dark theme. No buttons: the widget opens Iris.",
+ "look": {
+  "level": 3,
+  "style": "Record card",
+  "idea": "A record and its song, one tap from Iris",
+  "hero": "A vinyl record",
+  "archetype": "picture",
+  "palette": "warm white, near black, sunset artwork; dark twin warm charcoal",
+  "type": "monospaced"
+ },
+ "hosts": [],
+ "location": false,
+ "settings": [],
+ "connector": null,
+ "updates": []
+}

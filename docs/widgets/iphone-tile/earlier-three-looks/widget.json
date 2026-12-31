@@ -1,0 +1,20 @@
+{
+ "skill": "97be1c24.501dad40",
+ "harness": "1.1",
+ "name": "Iris",
+ "prompt": "lets make a dedicated widget for Iris. Playback only, not the voice assistant. The sleeve, the folder and the turntable looks, with a simple vinyl record instead of the eye design. Dark, with album artwork on the sleeve and the folder that the record comes out of, not the word Iris. Iris's icon and name wherever it said Spotify.",
+ "look": {
+  "level": 3,
+  "style": "Three records",
+  "idea": "Iris's record, one tap from the music",
+  "hero": "A vinyl record",
+  "archetype": "picture",
+  "palette": "near black, amber, sunset artwork",
+  "type": "default"
+ },
+ "hosts": [],
+ "location": false,
+ "settings": [],
+ "connector": null,
+ "updates": []
+}

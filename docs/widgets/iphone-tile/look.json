@@ -1,0 +1,67 @@
+{
+ "level": 3,
+ "use": "personal",
+ "core": "one tap opens Iris to play music; a vinyl record",
+ "asked": "playback only; the sleeve, the folder and the turntable looks, with a simple vinyl record instead of the eye; dark theme, artwork on the sleeve and folder in place of the word Iris, minimal, soft glow, one accent",
+ "theme": true,
+ "build": "word",
+ "things": [
+  "vinyl record",
+  "sleeve",
+  "folder",
+  "turntable arm",
+  "record label",
+  "brushed deck"
+ ],
+ "ideas": [
+  {
+   "name": "Turntable",
+   "body": "record on a silver deck with its arm",
+   "holds": "artwork",
+   "detail": "no eye",
+   "own": true,
+   "ground": "#1D1D21 #0B0B0D #F8BC45",
+   "type": "default",
+   "rows": "phrase over what it does",
+   "fit": 5,
+   "calm": false
+  },
+  {
+   "name": "Sleeve",
+   "body": "record sliding out, warm white",
+   "holds": "artwork",
+   "detail": "no deck",
+   "own": true,
+   "ground": "#1D1D21 #0B0B0D #F8BC45",
+   "type": "default",
+   "rows": "phrase over what it does",
+   "fit": 5,
+   "calm": true
+  },
+  {
+   "name": "Folder",
+   "body": "record in a dark folder with a pink tab",
+   "holds": "artwork",
+   "detail": "no deck",
+   "own": true,
+   "ground": "#1D1D21 #0B0B0D #F8BC45",
+   "type": "default",
+   "rows": "phrase over what it does",
+   "fit": 5,
+   "calm": false
+  },
+  {
+   "name": "Quiet card",
+   "body": "white card, ink text, one blue eye icon",
+   "holds": "phrase in large ink words",
+   "detail": "no drawing",
+   "own": false,
+   "ground": "#FFFFFF #14181C #2563A8, dark twin #14181C",
+   "type": "default",
+   "rows": "plain two line rows",
+   "fit": 3,
+   "calm": false
+  }
+ ],
+ "ownLook": true
+}
