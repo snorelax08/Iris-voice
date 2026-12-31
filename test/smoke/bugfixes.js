@@ -101,6 +101,45 @@ module.exports = async function bugfixes(browser, h) {
       await ctx.close();
     },
     async () => {
+      // Real log, 2026-12-31: on a queued song, one press of the button jumped to the album's song.
+      // As the real SDK does: "previous" never restarts, and knows only the album's song, not the queued ones.
+      const { page, ctx } = await open();
+      await page.evaluate(() => {
+        const p = window.__player;
+        p.previousTrack = function () { this.calls.push('previousTrack'); this._play('spotify:track:believer'); return Promise.resolve(); };
+        const get = p.getCurrentState.bind(p);
+        p.getCurrentState = () => get().then((s) => { if (s) s.track_window.previous_tracks = [{ uri: 'spotify:track:believer' }]; return s; });
+      });
+      const at = (ms) => page.evaluate((v) => window.__player._set({ position: v }), ms);
+      const pos = () => page.evaluate(() => window.__player.state.position);
+      const plays = () => page.evaluate(() => window.__plays.length);
+      const on = (id) => waitFor(async () => (await curUri(page)) === `spotify:track:${id}`);
+      await say(page, 'iris play believer');
+      await on('believer');
+      await page.evaluate(() => ['iris', 'strongerk', 'natum'].forEach((id) => SpotifyController.queueAdd({ uri: `spotify:track:${id}`, name: id })));
+      const n = await plays();
+      await page.click('#dockNext');
+      await on('iris');
+      await page.click('#dockNext');
+      await on('strongerk');
+      await at(85000);
+      await page.click('#dockPrev');
+      check(await waitFor(async () => (await pos()) === 0) && (await curUri(page)) === 'spotify:track:strongerk' && !(await calls(page)).includes('previousTrack'), `fix: one press starts the song again (${await curUri(page)})`);
+      await page.click('#dockPrev');
+      check(await on('iris'), `fix: a second press goes to the song before it, not the album's (${await curUri(page)})`);
+      check((await plays()) === n && (await page.evaluate(() => SpotifyController.queueItems().map((i) => i.name).join())) === 'natum', 'fix: ... and the album and the queue stay');
+      await at(85000);
+      await page.click('#dockPrev');
+      await page.click('#dockPrev');
+      check(await on('believer') && (await calls(page)).includes('previousTrack'), `fix: two quick presses again reach the album's song (${await curUri(page)})`);
+      await page.click('#dockNext');
+      await on('natum');
+      await at(85000);
+      await say(page, 'iris previous song');
+      check(await on('believer'), `fix: "previous song" goes back at once, also late in the song (${await curUri(page)})`);
+      await ctx.close();
+    },
+    async () => {
       const { page, ctx, state } = await open();
       await page.route('**/api/collection', (r) => json(r, 200, { action: 'title', options: [], confidence: 0, message: '' }));
       await say(page, 'iris play believer song');

@@ -77,7 +77,7 @@ Every control now reads the Iris player's own state afterwards. The debug log sa
 | 6 | "Iris, play Stronger" (options show), then "Iris, jo abhi suggest kiya tha, uska second version play karo" | Option two plays. Without "second", Iris asks which option. |
 | 7 | "Iris, play sad happy songs" | Iris asks "Do you want it sad or happy?" and nothing plays. |
 | 8 | "Iris, play that song by Arijit", then "Iris, pause" | The music pauses; the answer rule never swallows a command. |
-| 9 | "Iris, play Kesariya", then "Iris, play Believer", then "Iris, previous song" | Kesariya plays again; the log shows `Back to the song before the last play`. Repeat with the dock's previous button. |
+| 9 | "Iris, play Kesariya", then "Iris, play Believer", then "Iris, previous song" | Kesariya plays again; the log shows `Back to the song before the last play`. Repeat with the dock's previous button, pressed twice. |
 
 ## AI integration, Phase 5: discovery (real mic + Premium, rated by you)
 
@@ -153,7 +153,7 @@ Restart the server and reload the page first.
 | 2 | "Iris, play Arijit Singh song" | Arijit Singh plays |
 | 3 | "Iris, play Rap God" / "Iris, play Party in the USA" | That song |
 | 4 | "Iris, volume up by 20" / "Iris, volume fifty" | +20 / 50% |
-| 5 | Play a song, play another, then next, previous, previous | Ends on the first song |
+| 5 | Play a song, play another, then next, previous, previous (by voice) | Ends on the first song |
 | 6 | Reload, then "Iris, option two" | Says there is nothing to pick from |
 | 7 | Restart the server with the page open, then "Iris, play Believer" | Says you're signed out; reload shows Connect Spotify |
 
@@ -304,3 +304,15 @@ Needs Spotify Premium. Play an album or a playlist first.
 |---|---|---|
 | 1 | With music on at about 50%, say "Iris, volume max", three times (lower it in between). | The volume goes to 100% each time and the song stays. The log shows `"type":"volume_set"`. |
 | 2 | Say "Iris, set volume to 40". | The volume goes to 40%. |
+
+## Previous (2026-12-31)
+
+Play a song from an album, queue two more, and press next until the second queued song plays.
+
+| # | Do this | Pass when |
+|---|---|---|
+| 1 | After at least 5 seconds, press the previous button once. | The same song starts again. |
+| 2 | Later in the song, press it twice quickly. | The first queued song plays, not the album's. "After that" still shows the album. |
+| 3 | Press it twice quickly again. | The album's song plays. |
+| 4 | Late in a song, say "Iris, previous song". | The song before it plays at once. |
+| 5 | Turn shuffle on, let two songs play, press twice. | The song that played before comes back. |

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — the previous button (2026-12-31)
+
+Tested with a stand-in Spotify only. The real check is in `docs/MANUAL_CHECKS.md` "Previous".
+
+- One press of "previous" (or the left arrow key) starts the song again, as in Spotify. A second press, or a press in the first 3 seconds, goes to the song that played before. Before, one press always left the song.
+- That song is the one that really played before. On a queued song, Spotify's own "previous" went to the album's or playlist's song instead (Safar went back to Raabta). A queued song is now brought back through the queue, so "Your queue" and "After that" stay.
+- "Iris, previous song" goes back at once, without the restart. "Iris, restart" starts the song again.
+
 ## Unreleased — "volume max" played a song (2026-12-31)
 
 - "Iris, volume max" could play a song called VOLUME. The online recognizer writes Hindi letters ("वॉल्यूम मैक्स"), and Iris spelled "मैक्स" as "maiks". It now reads "max", "maximum", "full" and the "to" in "set volume to 40" right. "Play Volume Maxx" is still a song.
